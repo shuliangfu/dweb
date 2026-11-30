@@ -6,14 +6,24 @@
 
 | Item             | Value                                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.12.1                                                                                                                                                                 |
+| Framework        | 3.12.2                                                                                                                                                                 |
 | Test framework   | @dreamer/test@^1.2.5                                                                                                                                                   |
-| Test date        | 2026-11-27 (Asia/Shanghai)                                                                                                                                             |
+| Test date        | 2026-11-30 (Asia/Shanghai)                                                                                                                                             |
 | Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI on `dev` was also green. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.12.2 official CI (2026-11-30)
+
+The client-script-before-`onRequest` fix was verified locally with
+`deno test -A tests/unit/csr-client-middleware.test.ts tests/unit/app-render-pipeline.test.ts`
+(31 passed, 0 failed, 13:15 Asia/Shanghai). Official GitHub Actions CI on `dev`
+(`1531b814`) was also green (13:15–13:29, Asia/Shanghai;
+https://github.com/shuliangfu/dweb/actions/runs/46358373447). The local
+full-suite counts below are unchanged from v3.12.0; the full Deno/Bun/Node
+matrix was not re-run for this patch.
 
 ### v3.12.1 official CI (2026-11-27)
 

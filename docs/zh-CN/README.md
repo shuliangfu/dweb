@@ -346,8 +346,11 @@ sequenceDiagram
 3. **配置中间件**：`config.middlewares` 中配置的中间件
 4. **路由中间件**：`routes/_middleware.ts` 导出的路由级中间件
 5. **路由匹配**：`@dreamer/router` 根据 `routesDir` 扫描结果匹配
-6. **插件事件**：`pluginEventsMiddleware` 触发 `onRequest`、`onResponse`
-7. **渲染**：根据 `render.mode` 选择 SSR/CSR/SSG/Hybrid 渲染器
+6. **客户端脚本**：先于插件 `onRequest` 提供 `/_client.js` 以及站点根目录下的
+   哈希分包，因此未登录页面（包括登录页）拿到的是 JavaScript，而不是被重定向
+   后的登录页 HTML
+7. **插件事件**：`pluginEventsMiddleware` 触发 `onRequest`、`onResponse`
+8. **渲染**：根据 `render.mode` 选择 SSR/CSR/SSG/Hybrid 渲染器
 
 ### App 初始化流程
 
@@ -2195,6 +2198,8 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 ## 📋 变更日志
 
 ### [Unreleased]
+
+### [3.12.2] - 2026-11-30
 
 ### [3.12.1] - 2026-11-27
 

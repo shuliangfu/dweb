@@ -10,6 +10,21 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.12.2] - 2026-11-30
+
+### Fixed
+
+- **Login-page module script MIME**: the framework now registers the client
+  script middleware before plugin `onRequest` and the router. Unauthenticated
+  requests for `/_client.js` (and hashed split chunks at the site root, such as
+  `/chunk-xxxx.js` or `/login-xxxx.js`) are no longer 302'd to the login HTML by
+  RBAC or other `onRequest` hooks. Browsers reject that `text/html` response
+  under strict module-script MIME checks, so the login page's scripts fail to
+  load even though dev HMR still shows as connected. Authorization for other
+  pages and APIs is unchanged: the script middleware only handles these
+  framework-injected client assets and calls `next()` for every other path, so
+  the existing `onRequest` checks still run.
+
 ## [3.12.1] - 2026-11-27
 
 ### Fixed

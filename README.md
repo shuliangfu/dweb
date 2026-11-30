@@ -356,9 +356,12 @@ sequenceDiagram
    `routes/_middleware.ts`
 5. **Route matching**: `@dreamer/router` matches based on `routesDir` scan
    results
-6. **Plugin events**: `pluginEventsMiddleware` triggers `onRequest`,
+6. **Client scripts**: `/_client.js` and hashed split chunks at the site root
+   are served before plugin `onRequest`, so unauthenticated pages (including
+   login) receive JavaScript rather than a login-page HTML redirect
+7. **Plugin events**: `pluginEventsMiddleware` triggers `onRequest`,
    `onResponse`
-7. **Rendering**: Selects SSR/CSR/SSG/Hybrid renderer based on `render.mode`
+8. **Rendering**: Selects SSR/CSR/SSG/Hybrid renderer based on `render.mode`
 
 ### App initialization flow
 
@@ -2142,6 +2145,8 @@ not locks.
 ## 📋 Changelog
 
 ### [Unreleased]
+
+### [3.12.2] - 2026-11-30
 
 ### [3.12.1] - 2026-11-27
 

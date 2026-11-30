@@ -6,14 +6,23 @@
 
 | 项目     | 值                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 框架版本 | 3.12.1                                                                                                                          |
+| 框架版本 | 3.12.2                                                                                                                          |
 | 测试框架 | @dreamer/test@^1.2.5                                                                                                            |
-| 测试时间 | 2026-11-27（Asia/Shanghai）                                                                                                     |
+| 测试时间 | 2026-11-30（Asia/Shanghai）                                                                                                     |
 | 测试环境 | 本机 macOS；Deno、Bun、Node 22.23.5 全量已绿。`dev` 上的官方 GitHub Actions CI 也已全绿。下方历史章节仍保留早期版本与 CI 记录。 |
 
 ---
 
 ## 📊 三端测试结果
+
+### v3.12.2 官方 CI（2026-11-30）
+
+客户端脚本中间件先于 `onRequest` 挂载的修复，本机已用
+`deno test -A tests/unit/csr-client-middleware.test.ts tests/unit/app-render-pipeline.test.ts`
+验证（31 通过，0 失败，13:15，Asia/Shanghai）。`dev` 上的官方 GitHub Actions
+CI（`1531b814`）也已全绿（13:15–13:29，Asia/Shanghai；
+https://github.com/shuliangfu/dweb/actions/runs/46358373447）。下方全量数字仍为
+v3.12.0 本机记录；本补丁未再跑完整 Deno/Bun/Node 矩阵。
 
 ### v3.12.1 官方 CI（2026-11-27）
 
