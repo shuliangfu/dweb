@@ -254,3 +254,96 @@ describe("CSR 客户端脚本中间件 (csr-client-middleware.ts)", () => {
     expect(await second.response?.text()).toContain("v2");
   });
 });
+
+describe("客户端脚本中间件须先于插件 onRequest", () => {
+  let testDir: string;
+  let originalCwd: string;
+
+  beforeAll(async () => {
+    originalCwd = cwd();
+    testDir = await makeTempDir({ prefix: "dweb-client-before-onrequest-" });
+    chdir(testDir);
+  });
+
+  afterAll(async () => {
+    chdir(originalCwd);
+    await remove(testDir, { recursive: true });
+  });
+
+  function denyToLoginHtml() {
+    return async (
+      ctx: { path?: string; url?: URL; response?: Response },
+      _next: () => Promise<void>,
+    ) => {
+      const path = ctx.url?.pathname || ctx.path || "/";
+      ctx.response = Response.redirect(
+        `http://localhost/auth/login?redirect=${encodeURIComponent(path)}`,
+        302,
+      );
+    };
+  }
+
+  async function runChain(
+    // deno-lint-ignore no-explicit-any
+    middlewares: Array<(ctx: any, next: () => Promise<void>) => Promise<void>>,
+    ctx: ReturnType<typeof mockContext>,
+  ) {
+    const dispatch = async (index: number): Promise<void> => {
+      if (index >= middlewares.length) return;
+      await middlewares[index](ctx, () => dispatch(index + 1));
+    };
+    await dispatch(0);
+  }
+
+  it("先跑 onRequest 再跑脚本中间件时，/_client.js 会被 302 成登录 HTML", async () => {
+    const clientDir = join(testDir, "dist", "client-order-wrong");
+    await ensureDir(clientDir);
+    await writeTextFile(join(clientDir, "_client.js"), "console.log('ok');");
+
+    const container = initializeServiceContainer();
+    const config: AppConfig = {
+      name: "test",
+      build: {
+        client: { output: "dist/client-order-wrong", engine: "preact" },
+      },
+      server: { mode: "prod" },
+    };
+    initializeLogger(container, config);
+    const client = createClientScriptMiddleware(container, config);
+    const ctx = mockContext("/_client.js");
+    await runChain([denyToLoginHtml(), client], ctx);
+
+    expect(ctx.response?.status).toBe(302);
+    expect(ctx.response?.headers.get("content-type") ?? "").not.toContain(
+      "javascript",
+    );
+    const location = ctx.response?.headers.get("location") ?? "";
+    expect(location).toContain("/auth/login");
+  });
+
+  it("先挂脚本中间件再跑 onRequest 时，/_client.js 保持 JavaScript MIME", async () => {
+    const clientDir = join(testDir, "dist", "client-order-right");
+    await ensureDir(clientDir);
+    await writeTextFile(join(clientDir, "_client.js"), "console.log('ok');");
+
+    const container = initializeServiceContainer();
+    const config: AppConfig = {
+      name: "test",
+      build: {
+        client: { output: "dist/client-order-right", engine: "preact" },
+      },
+      server: { mode: "prod" },
+    };
+    initializeLogger(container, config);
+    const client = createClientScriptMiddleware(container, config);
+    const ctx = mockContext("/_client.js");
+    await runChain([client, denyToLoginHtml()], ctx);
+
+    expect(ctx.response?.status).toBe(200);
+    expect(ctx.response?.headers.get("Content-Type")).toContain(
+      "application/javascript",
+    );
+    expect(await ctx.response?.text()).toContain("console.log('ok')");
+    expect(ctx.nextCalled()).toBe(false);
+  });
+});

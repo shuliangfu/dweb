@@ -676,6 +676,19 @@ export class App extends EventEmitter implements IApp {
           container: this.container,
         }),
       };
+      // 先挂框架自己的 /_client.js（及分割 chunk）服务，再跑插件 onRequest。
+      // 否则 RBAC 会把未登录的脚本请求 302 成登录 HTML，浏览器按 module
+      // script 严格检查 MIME 而拒收。听口后再补客户端构建。
+      if (!apiApp) {
+        await web.registerClientScriptMiddleware(server, {
+          container: this.container,
+          router,
+          config: mergedConfig,
+          isBuildMode: () => this._isBuildMode(),
+          deferEnsureClientBuild: true,
+        });
+      }
+
       // onRequest must run before the router; onResponse still runs after next().
       server.use(pluginEventsMiddleware(this.container));
       server.useRouter(router, routerOptions);
@@ -689,6 +702,7 @@ export class App extends EventEmitter implements IApp {
           config: mergedConfig,
           isBuildMode: () => this._isBuildMode(),
           deferEnsureClientBuild: true,
+          skipClientScriptMiddleware: true,
         });
         perfMark("app_render_pipeline_done");
       }

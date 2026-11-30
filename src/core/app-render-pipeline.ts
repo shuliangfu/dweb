@@ -69,6 +69,11 @@ export interface RegisterAppRenderPipelineDeps {
   isBuildMode: () => boolean;
   /** 只挂客户端脚本中间件，听口后再跑 ensureClientBuildForRender。 */
   deferEnsureClientBuild?: boolean;
+  /**
+   * 客户端脚本中间件已在插件 onRequest 之前挂过时跳过再挂，
+   * 避免 /_client.js 被 RBAC 302 成登录 HTML。
+   */
+  skipClientScriptMiddleware?: boolean;
 }
 
 /**
@@ -127,6 +132,22 @@ export async function finishDeferredClientBuild(
     hasPrebuiltClient,
     isBuildMode,
   );
+}
+
+/**
+ * 在插件 onRequest（如 RBAC）之前挂上 /_client.js 与分割 chunk 的服务。
+ * 这些是框架注入到页面（含未登录的登录页）的模块脚本；若先被 onRequest
+ * 拦下并 302 到登录 HTML，浏览器会因 MIME（text/html）拒绝加载。
+ */
+export async function registerClientScriptMiddleware(
+  server: RenderPipelineServer,
+  deps: RegisterAppRenderPipelineDeps,
+): Promise<void> {
+  const plan = planRenderPipeline(
+    (deps.config.render as { mode?: string } | undefined)?.mode,
+  );
+  if (!plan.clientScript) return;
+  await registerClientScriptAndMaybeBuild(server, deps);
 }
 
 async function registerClientScriptAndMaybeBuild(
@@ -294,10 +315,12 @@ export async function registerAppRenderPipeline(
     );
   }
 
-  if (plan.ensureClientBuild) {
-    await registerClientScriptAndMaybeBuild(server, deps);
-  } else if (plan.clientScript) {
-    server.use(createClientScriptMiddleware(container, config));
+  if (!deps.skipClientScriptMiddleware) {
+    if (plan.ensureClientBuild) {
+      await registerClientScriptAndMaybeBuild(server, deps);
+    } else if (plan.clientScript) {
+      server.use(createClientScriptMiddleware(container, config));
+    }
   }
 
   if (!isBuildMode()) {
