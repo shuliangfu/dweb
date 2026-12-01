@@ -9,6 +9,19 @@
 
 ## [Unreleased]
 
+## [3.12.3] - 2026-12-01
+
+### 修复
+
+- **生产 `--build` 漏掉插件页**：`--build` 会跳过 HTTP init，以前也就不会调用
+  `initializeRouter`。打包客户端时 `onRoute` 注册的插件页（如 `rbac/roles`、
+  `rbac/assign`，以及 `menus.pagePath` 指向的 `/developer/menus`）进不了
+  `ROUTE_LOADERS`。服务端仍能渲染这些页，但生产包水合会报
+  `component "..." not found`，再回退 CSR 变成项目 404。现在会在 `App.build()`
+  打包前调用 `ensureRouterForClientBuild`（容器里还没有 router 时才跑
+  `initializeRouter`），把这些插件页编进客户端包。这与 3.12.2
+  调整客户端脚本中间件顺序无关。
+
 ## [3.12.2] - 2026-11-30
 
 ### 修复

@@ -10,6 +10,22 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.12.3] - 2026-12-01
+
+### Fixed
+
+- **Plugin pages missing from the production `--build` client bundle**:
+  `--build` skips HTTP init, and previously also skipped `initializeRouter`.
+  Pages registered in `onRoute` (such as `rbac/roles`, `rbac/assign`, and a
+  menus page at a custom `menus.pagePath` like `/developer/menus`) were left out
+  of `ROUTE_LOADERS`. The server could still render those pages, but hydration
+  of the production bundle logged `component "..." not found` and fell back to
+  CSR, which then showed the project's 404 page. `App.build()` now calls
+  `ensureRouterForClientBuild` before bundling (it runs `initializeRouter` only
+  when the container has no router yet) so those plugin pages are included in
+  the client bundle. This is unrelated to the 3.12.2 client-script middleware
+  ordering change.
+
 ## [3.12.2] - 2026-11-30
 
 ### Fixed

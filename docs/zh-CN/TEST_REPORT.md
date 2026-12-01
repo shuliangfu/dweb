@@ -6,14 +6,24 @@
 
 | 项目     | 值                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 框架版本 | 3.12.2                                                                                                                          |
+| 框架版本 | 3.12.3                                                                                                                          |
 | 测试框架 | @dreamer/test@^1.2.5                                                                                                            |
-| 测试时间 | 2026-11-30（Asia/Shanghai）                                                                                                     |
+| 测试时间 | 2026-12-01（Asia/Shanghai）                                                                                                     |
 | 测试环境 | 本机 macOS；Deno、Bun、Node 22.23.5 全量已绿。`dev` 上的官方 GitHub Actions CI 也已全绿。下方历史章节仍保留早期版本与 CI 记录。 |
 
 ---
 
 ## 📊 三端测试结果
+
+### v3.12.3 官方 CI（2026-12-01）
+
+生产 `--build` 前初始化 router、让 `onRoute` 插件页进入 `ROUTE_LOADERS` 的修复，
+本机已用
+`deno test -A tests/unit/plugin-page-routes.test.ts tests/unit/console-plugin-routes.test.ts`
+验证（29 通过，0 失败，Asia/Shanghai）。`dev` 上的官方 GitHub Actions
+CI（`68899ead`）也已全绿（12:12–12:26，Asia/Shanghai；
+https://github.com/shuliangfu/dweb/actions/runs/46574078006）。下方全量数字仍为
+v3.12.0 本机记录；本补丁未再跑完整 Deno/Bun/Node 矩阵。
 
 ### v3.12.2 官方 CI（2026-11-30）
 

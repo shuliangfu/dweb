@@ -6,14 +6,25 @@
 
 | Item             | Value                                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.12.2                                                                                                                                                                 |
+| Framework        | 3.12.3                                                                                                                                                                 |
 | Test framework   | @dreamer/test@^1.2.5                                                                                                                                                   |
-| Test date        | 2026-11-30 (Asia/Shanghai)                                                                                                                                             |
+| Test date        | 2026-12-01 (Asia/Shanghai)                                                                                                                                             |
 | Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI on `dev` was also green. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.12.3 official CI (2026-12-01)
+
+The production `--build` router-init fix (so `onRoute` plugin pages enter
+`ROUTE_LOADERS`) was verified locally with
+`deno test -A tests/unit/plugin-page-routes.test.ts tests/unit/console-plugin-routes.test.ts`
+(29 passed, 0 failed, Asia/Shanghai). Official GitHub Actions CI on `dev`
+(`68899ead`) was also green (12:12–12:26, Asia/Shanghai;
+https://github.com/shuliangfu/dweb/actions/runs/46574078006). The local
+full-suite counts below are unchanged from v3.12.0; the full Deno/Bun/Node
+matrix was not re-run for this patch.
 
 ### v3.12.2 official CI (2026-11-30)
 
