@@ -15,7 +15,11 @@ import { afterEach, beforeEach, describe, expect, it } from "@dreamer/test";
 import type { Plugin } from "@dreamer/plugin";
 import { initializePlugin, registerPlugin } from "../../src/core/plugin.ts";
 import { initializeServiceContainer } from "../../src/core/service.ts";
-import { getRouter, initializeRouter } from "../../src/feature/router.ts";
+import {
+  ensureRouterForClientBuild,
+  getRouter,
+  initializeRouter,
+} from "../../src/feature/router.ts";
 import {
   clientRouteImportSpecifier,
   generateClientDepContent,
@@ -390,6 +394,101 @@ export async function load() { return { roles: true }; }
     expect(code).toContain(JSON.stringify(remote));
     expect(code).toContain('"developer/menus"');
     expect(code).not.toContain("./routes/developer/menus.tsx");
+  });
+
+  it("getRouteClientManifest omits onRoute plugin pages until initializeRouter runs", async () => {
+    const remote =
+      "https://jsr.io/@dreamer/plugins/1.2.5/src/rbac/routes/assign/index.tsx";
+    const container = initializeServiceContainer();
+    initializePlugin(container);
+    await registerPlugin(container, {
+      name: "test-pages",
+      version: "1.0.0",
+      onRoute(routes) {
+        return [
+          ...routes,
+          {
+            path: "/rbac/assign",
+            method: "GET",
+            handler: () => new Response(null),
+            meta: {
+              type: "page",
+              fullPath: remote,
+              component: "rbac/assign",
+            },
+          },
+        ];
+      },
+    });
+    const before = await getRouteClientManifest(container, routesDir, "view");
+    expect(before.components.find((c) => c.componentPath === "rbac/assign"))
+      .toBeUndefined();
+
+    await ensureRouterForClientBuild(container, { router: { routesDir } });
+    // Already initialized: second call must not rescan or throw.
+    await ensureRouterForClientBuild(container, { router: { routesDir } });
+
+    const after = await getRouteClientManifest(container, routesDir, "view");
+    expect(
+      after.components.find((c) => c.componentPath === "rbac/assign")
+        ?.fullPath,
+    ).toBe(remote);
+  });
+
+  it("ensureRouterForClientBuild includes every rbac-style web page in the manifest and ROUTE_LOADERS", async () => {
+    const pages = [
+      ["roles", "/rbac/roles", "rbac/roles"],
+      ["permissions", "/rbac/permissions", "rbac/permissions"],
+      ["assign", "/rbac/assign", "rbac/assign"],
+      ["routes", "/rbac/routes", "rbac/routes"],
+      ["menus", "/developer/menus", "developer/menus"],
+    ] as const;
+    const jsr = (slug: string) =>
+      `https://jsr.io/@dreamer/plugins/1.2.5/src/rbac/routes/${slug}/index.tsx`;
+    const container = initializeServiceContainer();
+    initializePlugin(container);
+    await registerPlugin(container, {
+      name: "rbac-style-pages",
+      version: "1.0.0",
+      onRoute(routes) {
+        return [
+          ...routes,
+          ...pages.map(([slug, path, component]) => ({
+            path,
+            method: "GET" as const,
+            handler: () => new Response(null),
+            meta: { type: "page", component, fullPath: jsr(slug) },
+          })),
+        ];
+      },
+    });
+
+    const before = await getRouteClientManifest(container, routesDir, "view");
+    for (const [, , component] of pages) {
+      expect(before.components.find((c) => c.componentPath === component))
+        .toBeUndefined();
+    }
+
+    await ensureRouterForClientBuild(container, { router: { routesDir } });
+
+    const after = await getRouteClientManifest(container, routesDir, "view");
+    for (const [slug, path, component] of pages) {
+      const hit = after.components.find((c) => c.componentPath === component);
+      expect(hit?.fullPath).toBe(jsr(slug));
+      expect(after.routeLayoutKeys[path]).toContain("_layout");
+    }
+    const code = generateClientDepContent(
+      "view",
+      after.components,
+      routesDir,
+      true,
+      [],
+      "hybrid",
+    );
+    for (const [slug, , component] of pages) {
+      expect(code).toContain(`"${component}"`);
+      expect(code).toContain(JSON.stringify(jsr(slug)));
+    }
   });
 
   it("getRouteClientManifest includes https plugin pages without exists()", async () => {

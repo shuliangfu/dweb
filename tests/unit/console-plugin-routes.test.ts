@@ -248,4 +248,72 @@ export function whoamiPlugin() { return { name: "whoami", version: "1.0.0" }; }
       expect(err).toBeInstanceOf(ConsoleRouteNotFoundError);
     }
   });
+
+  it("skips a plugin console routesDir that does not exist", async () => {
+    const roots = await collectPluginConsoleRouteRoots([{
+      name: "missing-dir",
+      version: "1.0.0",
+      console: { routesDir: join(tmp, "no-such-commands") },
+    }]);
+    expect(roots).toEqual([]);
+  });
+
+  it("lists and filters plugin commands by route prefix", async () => {
+    const commandsDir = join(tmp, "commands");
+    await writeCommand(
+      commandsDir,
+      "seed.ts",
+      `export const meta = { description: "Seed menus" };
+export function run() {}
+`,
+    );
+    await writeCommand(
+      commandsDir,
+      "whoami.ts",
+      `export const meta = { description: "Who am I" };
+export function run() {}
+`,
+    );
+    const roots = await collectPluginConsoleRouteRoots([
+      staffPlugin(commandsDir, "rbac"),
+    ]);
+    const listed = await listPluginConsoleCommands(roots);
+    expect(listed.map((c) => c.route).sort()).toEqual([
+      "rbac/seed",
+      "rbac/whoami",
+    ]);
+    const filtered = await listPluginConsoleCommands(roots, [], "rbac/seed");
+    expect(filtered.map((c) => c.route)).toEqual(["rbac/seed"]);
+    const missed = await listPluginConsoleCommands(roots, [], "menus");
+    expect(missed).toEqual([]);
+  });
+
+  it("first registered plugin wins when two plugins share a console route", async () => {
+    const firstDir = join(tmp, "first");
+    const secondDir = join(tmp, "second");
+    await writeCommand(
+      firstDir,
+      "seed.ts",
+      `export const meta = { description: "First seed" };
+export function run() {}
+`,
+    );
+    await writeCommand(
+      secondDir,
+      "seed.ts",
+      `export const meta = { description: "Second seed" };
+export function run() {}
+`,
+    );
+    const roots = await collectPluginConsoleRouteRoots([
+      { name: "one", version: "1.0.0", console: { routesDir: firstDir } },
+      { name: "two", version: "1.0.0", console: { routesDir: secondDir } },
+    ]);
+    const merged = mergeConsoleCommandLists(
+      await listPluginConsoleCommands(roots),
+    );
+    const seed = merged.filter((c) => c.route === "seed");
+    expect(seed).toHaveLength(1);
+    expect(seed[0]!.description).toBe("First seed");
+  });
 });

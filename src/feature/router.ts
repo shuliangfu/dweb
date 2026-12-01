@@ -89,6 +89,21 @@ export async function initializeRouter(
 }
 
 /**
+ * 生产 `--build` 跳过 HTTP init，默认不会调用 {@link initializeRouter}。
+ * 客户端 ROUTE_LOADERS 需要 onRoute 插件页（如 rbac/*、menus.pagePath）；
+ * 打包前必须先跑一遍，否则生产包水合会报 component not found 并落到 404。
+ *
+ * 若容器里已有 router（例如 dev 启动或 SSG 已初始化），则不再扫描。
+ */
+export async function ensureRouterForClientBuild(
+  container: ServiceContainer,
+  config: AppConfig,
+): Promise<void> {
+  if (container.has("router")) return;
+  await initializeRouter(container, config);
+}
+
+/**
  * 获取路由实例
  *
  * @param container 服务容器

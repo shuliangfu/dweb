@@ -1218,6 +1218,15 @@ export class App extends EventEmitter implements IApp {
       perfMark("app_build_plugins_done");
 
       const renderMode = (config.render as { mode?: string })?.mode ?? "ssr";
+      // --build 跳过 HTTP init，不会走 initializeRouter。
+      // 客户端 ROUTE_LOADERS 依赖 onRoute 插件页（如 rbac/*、menus.pagePath），
+      // 必须在打包前补上，否则生产包水合会报 component not found 并落到 404。
+      if (!apiApp && !this.container.has("router")) {
+        const { ensureRouterForClientBuild } = await importLater<
+          typeof import("../feature/router.ts")
+        >(["..", "feature", "router.ts"].join("/"), import.meta.url);
+        await ensureRouterForClientBuild(this.container, config);
+      }
       // 使用 @dreamer/esbuild 的 Builder 统一构建（服务端 + 客户端 + 资源）
       // SSR/SSG 也构建客户端，以便静态 HTML 可做客户端激活（事件响应）
       // 纯 API：只构建服务端，跳过客户端包
