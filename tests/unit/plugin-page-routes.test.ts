@@ -364,9 +364,10 @@ export async function load() { return { roles: true }; }
     expect(pages[0]?.component).toBe("developer/menus");
   });
 
-  it("clientRouteImportSpecifier emits https plugin page URLs", () => {
+  it("clientRouteImportSpecifier emits package subpaths, never jsr URLs", () => {
     const remote =
       "https://jsr.io/@dreamer/plugins/1.2.5/src/rbac/routes/menus/index.tsx";
+    const pkg = "@dreamer/plugins/src/rbac/routes/menus/index.tsx";
     expect(
       clientRouteImportSpecifier(
         routesDir,
@@ -377,7 +378,19 @@ export async function load() { return { roles: true }; }
         },
         "developer/menus",
       ),
-    ).toBe(remote);
+    ).toBe(pkg);
+    expect(
+      clientRouteImportSpecifier(
+        routesDir,
+        {
+          componentPath: "developer/menus",
+          fullPath:
+            "jsr:@dreamer/plugins@1.2.5/src/rbac/routes/menus/index.tsx",
+          importName: "Route_developer_menus",
+        },
+        "developer/menus",
+      ),
+    ).toBe(pkg);
 
     const code = generateClientDepContent(
       "view",
@@ -391,9 +404,25 @@ export async function load() { return { roles: true }; }
       [],
       "csr",
     );
-    expect(code).toContain(JSON.stringify(remote));
+    expect(code).toContain(JSON.stringify(pkg));
     expect(code).toContain('"developer/menus"');
     expect(code).not.toContain("./routes/developer/menus.tsx");
+    expect(code).not.toContain("https://jsr.io/");
+    expect(code).not.toMatch(/import\((['"])jsr:/);
+  });
+
+  it("clientRouteImportSpecifier throws when a remote URL cannot be mapped", () => {
+    expect(() =>
+      clientRouteImportSpecifier(
+        routesDir,
+        {
+          componentPath: "other/page",
+          fullPath: "https://example.test/plugin/page.tsx",
+          importName: "Route_other_page",
+        },
+        "other/page",
+      )
+    ).toThrow("Cannot resolve plugin page module to a package specifier");
   });
 
   it("getRouteClientManifest omits onRoute plugin pages until initializeRouter runs", async () => {
@@ -487,8 +516,12 @@ export async function load() { return { roles: true }; }
     );
     for (const [slug, , component] of pages) {
       expect(code).toContain(`"${component}"`);
-      expect(code).toContain(JSON.stringify(jsr(slug)));
+      expect(code).toContain(JSON.stringify(
+        `@dreamer/plugins/src/rbac/routes/${slug}/index.tsx`,
+      ));
     }
+    expect(code).not.toContain("https://jsr.io/");
+    expect(code).not.toMatch(/import\((['"])jsr:/);
   });
 
   it("getRouteClientManifest includes https plugin pages without exists()", async () => {

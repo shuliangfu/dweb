@@ -9,8 +9,11 @@ import { describe, expect, it } from "@dreamer/test";
 import {
   mapRemotePluginSpecifier,
   parseRemotePluginNpmLocator,
+  resolveJsrIoUrlFromImportMap,
+  resolvePluginPageBundleTarget,
   resolveRemotePluginPageToNpmFile,
   rewriteRemotePluginSource,
+  toRemotePluginPackageSpecifier,
 } from "../../src/feature/remote-plugin-module.ts";
 
 const REMOTE_API_PATH =
@@ -77,10 +80,106 @@ import { resolveRbacApi } from "./api-path.ts";
       ).toEqual(fromHttps);
     });
 
-    it("returns null for bare paths and version-only packages", () => {
+    it("returns null for bare package names and version-only packages", () => {
       expect(parseRemotePluginNpmLocator("@dreamer/plugins")).toBeNull();
       expect(parseRemotePluginNpmLocator("jsr:@dreamer/view@^3.1.0"))
         .toBeNull();
+    });
+
+    it("parses bare package+subpath and @jsr alias paths", () => {
+      const expected = {
+        packages: ["@dreamer/plugins", "@jsr/dreamer__plugins"],
+        subpath: "src/rbac/routes/api-path.ts",
+      };
+      expect(
+        parseRemotePluginNpmLocator(
+          "@dreamer/plugins/src/rbac/routes/api-path.ts",
+        ),
+      ).toEqual(expected);
+      expect(
+        parseRemotePluginNpmLocator(
+          "@jsr/dreamer__plugins/src/rbac/routes/api-path.ts",
+        ),
+      ).toEqual(expected);
+    });
+  });
+
+  describe("toRemotePluginPackageSpecifier()", () => {
+    it("rewrites jsr.io and jsr: URLs to an unversioned package subpath", () => {
+      expect(toRemotePluginPackageSpecifier(REMOTE_API_PATH)).toBe(
+        "@dreamer/plugins/src/rbac/routes/api-path.ts",
+      );
+      expect(
+        toRemotePluginPackageSpecifier(
+          "jsr:@dreamer/plugins@1.2.5/src/rbac/routes/api-path.ts",
+        ),
+      ).toBe("@dreamer/plugins/src/rbac/routes/api-path.ts");
+    });
+
+    it("returns null for unmapped http URLs", () => {
+      expect(
+        toRemotePluginPackageSpecifier("https://example.test/plugin/page.tsx"),
+      ).toBeNull();
+    });
+  });
+
+  describe("resolveJsrIoUrlFromImportMap()", () => {
+    it("uses the lockfile to pin a ranged deno.json import", () => {
+      const locator = parseRemotePluginNpmLocator(
+        "@dreamer/plugins/src/rbac/routes/roles/index.tsx",
+      );
+      expect(locator).not.toBeNull();
+      expect(resolveJsrIoUrlFromImportMap(
+        locator!,
+        { "@dreamer/plugins": "jsr:@dreamer/plugins@^1.2.10" },
+        { "jsr:@dreamer/plugins@^1.2.10": "1.2.10" },
+      )).toBe(
+        "https://jsr.io/@dreamer/plugins/1.2.10/src/rbac/routes/roles/index.tsx",
+      );
+    });
+
+    it("uses an exact import-map version without a lockfile", () => {
+      const locator = parseRemotePluginNpmLocator(
+        "@dreamer/plugins/src/rbac/routes/roles/index.tsx",
+      );
+      expect(resolveJsrIoUrlFromImportMap(
+        locator!,
+        { "@dreamer/plugins": "jsr:@dreamer/plugins@1.2.10" },
+      )).toBe(
+        "https://jsr.io/@dreamer/plugins/1.2.10/src/rbac/routes/roles/index.tsx",
+      );
+    });
+
+    it("returns null when the range cannot be pinned", () => {
+      const locator = parseRemotePluginNpmLocator(
+        "@dreamer/plugins/src/rbac/routes/roles/index.tsx",
+      );
+      expect(resolveJsrIoUrlFromImportMap(
+        locator!,
+        { "@dreamer/plugins": "jsr:@dreamer/plugins@^1.2.10" },
+        {},
+      )).toBeNull();
+    });
+  });
+
+  describe("resolvePluginPageBundleTarget()", () => {
+    it("maps a registered jsr.io page back to an internal fetch URL", () => {
+      const target = resolvePluginPageBundleTarget(
+        "@dreamer/plugins/src/rbac/routes/api-path.ts",
+        [REMOTE_API_PATH],
+      );
+      // Prefer node_modules when the host has the package; otherwise the
+      // registered jsr.io URL is used only as an internal fetch target.
+      if (target?.kind === "file") {
+        const n = target.path.replace(/\\/g, "/");
+        expect(
+          n.includes("node_modules/@dreamer/plugins/") ||
+            n.includes("node_modules/@jsr/dreamer__plugins/"),
+        ).toBe(true);
+        expect(n.endsWith("src/rbac/routes/api-path.ts")).toBe(true);
+      } else {
+        expect(target).toEqual({ kind: "url", url: REMOTE_API_PATH });
+      }
     });
   });
 
@@ -98,9 +197,16 @@ import { resolveRbacApi } from "./api-path.ts";
       expect(n.endsWith("src/rbac/routes/api-path.ts")).toBe(true);
     });
 
-    it("Deno does not use the npm-layer file path for remote import", () => {
+    it("Deno may use node_modules when the package is installed locally", () => {
       if (!IS_DENO) return;
-      expect(resolveRemotePluginPageToNpmFile(REMOTE_API_PATH)).toBeNull();
+      const local = resolveRemotePluginPageToNpmFile(REMOTE_API_PATH);
+      if (local == null) return;
+      const n = local.replace(/\\/g, "/");
+      expect(
+        n.includes("node_modules/@dreamer/plugins/") ||
+          n.includes("node_modules/@jsr/dreamer__plugins/"),
+      ).toBe(true);
+      expect(n.endsWith("src/rbac/routes/api-path.ts")).toBe(true);
     });
   });
 });

@@ -166,6 +166,35 @@ describe("plugin-page-url-plugin", () => {
     ).toBeUndefined();
   });
 
+  it("已登记的 jsr 插件页应按包名+子路径解析，且不把 jsr 说明符留给入口", async () => {
+    const jsrUrl =
+      "https://jsr.io/@dreamer/plugins/1.2.5/src/rbac/routes/menus/index.tsx";
+    const pkg = "@dreamer/plugins/src/rbac/routes/menus/index.tsx";
+    const { resolve: resolveBare } = attachPlugin([jsrUrl]);
+    const result = await resolveBare({ path: pkg }) as {
+      path?: string;
+      namespace?: string;
+      errors?: Array<{ text: string }>;
+    };
+    expect(result).toBeDefined();
+    expect(result.errors).toBeUndefined();
+    expect(result.namespace).toBe("dweb-plugin-page-url");
+    const resolved = (result.path ?? "").replace(/\\/g, "/");
+    expect(resolved.includes("jsr:")).toBe(false);
+    const fromNpm = resolved.startsWith("file:") &&
+      (resolved.includes("node_modules/@dreamer/plugins/") ||
+        resolved.includes("node_modules/@jsr/dreamer__plugins/")) &&
+      resolved.endsWith("src/rbac/routes/menus/index.tsx");
+    const fromJsrCache = resolved === jsrUrl;
+    expect(fromNpm || fromJsrCache).toBe(true);
+  });
+
+  it("未登记的裸包名应跳过，留给运行时解析", async () => {
+    expect(
+      await resolve({ path: "@dreamer/view/jsx-runtime" }),
+    ).toBeUndefined();
+  });
+
   describe("onLoad", () => {
     let tmp: string;
     let fileHref: string;

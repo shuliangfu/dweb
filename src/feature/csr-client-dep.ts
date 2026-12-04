@@ -15,6 +15,7 @@ import { fromFileUrl } from "../utils/version.ts";
 import type { RouteComponentInfo } from "./csr-client-route-manifest.ts";
 import { RESOLVE_HMR_PAGE_MODULE_SOURCE } from "./hmr-refresh.ts";
 import { isRemotePluginModuleSpecifier } from "./plugin-page-routes.ts";
+import { toRemotePluginPackageSpecifier } from "./remote-plugin-module.ts";
 
 /** JSR 包作为后备说明符，避免把 https URL 写进浏览器代码 */
 export const UPGRADE_PROMPT_PACKAGE_SPECIFIER =
@@ -151,7 +152,9 @@ export function routeLoaderKeyForClientDep(
 /**
  * Import specifier for a ROUTE_LOADERS entry.
  * Host pages stay as `./routes/<key>.tsx` (resolved next to client.dep.tsx).
- * Plugin pages live outside the host routes dir, so use their absolute file path.
+ * Remote plugin pages (jsr.io / jsr:) become a bare package+subpath
+ * (`@scope/name/src/...`); never write `jsr:` or `https://jsr.io/...`.
+ * Local plugin pages outside the host routes dir keep their file path.
  */
 export function clientRouteImportSpecifier(
   routesDirPath: string,
@@ -160,9 +163,15 @@ export function clientRouteImportSpecifier(
   routeExt = ".tsx",
 ): string {
   const full = (c.clientFullPath || c.fullPath || "").replace(/\\/g, "/");
+  const pkg = toRemotePluginPackageSpecifier(full);
+  if (pkg) return pkg;
+  if (isRemotePluginModuleSpecifier(full)) {
+    throw new Error(
+      `Cannot resolve plugin page module to a package specifier: ${full}`,
+    );
+  }
   const root = routesDirPath.replace(/\\/g, "/").replace(/\/$/, "");
-  const isRemote = isRemotePluginModuleSpecifier(full) ||
-    full.startsWith("file://");
+  const isRemote = full.startsWith("file://");
   const isAbs = full.startsWith("/") || /^[A-Za-z]:\//.test(full) ||
     isRemote;
   if (
