@@ -10,6 +10,21 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-04
+
+### Changed
+
+- **Generated `_client.dep.tsx` plugin imports no longer use jsr URLs**: plugin
+  pages registered from JSR (`import.meta.url` as `https://jsr.io/...` or
+  `jsr:`) used to be written into `ROUTE_LOADERS` as those remote URLs. The
+  generator now emits an unversioned package+subpath specifier, such as
+  `import("@dreamer/plugins/src/rbac/routes/roles/index.tsx")`. App-local routes
+  stay as `./routes/...`. The client bundle resolves that specifier from
+  `node_modules` when the package is installed, or on Deno-only apps (no
+  `package.json` required) from the host `deno.json` import map and `deno.lock`
+  / JSR cache. If a remote plugin page cannot be mapped to a package specifier,
+  generation fails instead of writing a jsr URL.
+
 ## [3.12.3] - 2026-12-01
 
 ### Fixed

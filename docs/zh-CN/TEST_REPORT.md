@@ -6,14 +6,25 @@
 
 | 项目     | 值                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 框架版本 | 3.12.3                                                                                                                          |
+| 框架版本 | 3.13.0                                                                                                                          |
 | 测试框架 | @dreamer/test@^1.2.5                                                                                                            |
-| 测试时间 | 2026-12-01（Asia/Shanghai）                                                                                                     |
+| 测试时间 | 2026-12-04（Asia/Shanghai）                                                                                                     |
 | 测试环境 | 本机 macOS；Deno、Bun、Node 22.23.5 全量已绿。`dev` 上的官方 GitHub Actions CI 也已全绿。下方历史章节仍保留早期版本与 CI 记录。 |
 
 ---
 
 ## 📊 三端测试结果
+
+### v3.13.0 官方 CI（2026-12-04）
+
+`_client.dep.tsx` 生成器改为插件页写出包名加子路径、不再写 jsr 地址的改动，
+本机已用
+`deno test -A tests/unit/plugin-page-routes.test.ts tests/unit/remote-plugin-module.test.ts tests/unit/plugin-page-url-plugin.test.ts tests/unit/csr-client-builder.test.ts`
+验证（Deno 80 通过、0 失败；Bun 73 通过、2 个原有 Deno-only 用例跳过； Node
+同样这些文件通过）。`dev` 上的官方 GitHub Actions
+CI（`d433d986`）也已全绿（15:08–15:23，Asia/Shanghai；
+https://github.com/shuliangfu/dweb/actions/runs/47286786475；9 个任务）。
+下方全量数字仍为 v3.12.0 本机记录；本补丁未再跑完整 Deno/Bun/Node 矩阵。
 
 ### v3.12.3 官方 CI（2026-12-01）
 

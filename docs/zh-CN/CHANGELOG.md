@@ -9,6 +9,18 @@
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-04
+
+### 变更
+
+- **生成的 `_client.dep.tsx` 不再为插件页写出 jsr 地址**：以前插件从 JSR
+  加载时，`import.meta.url` 会变成 `https://jsr.io/...` 或 `jsr:`，生成器再
+  原样写进 `ROUTE_LOADERS`。现在改为不带版本的包名加子路径，例如
+  `import("@dreamer/plugins/src/rbac/routes/roles/index.tsx")`。应用自己的
+  路由仍是 `./routes/...`。打包时若本地有 `node_modules` 副本就从那里读； 仅跑
+  Deno、没有 `package.json` 的项目则按 `deno.json` 和 `deno.lock` / JSR
+  缓存解析。若远程插件页无法映射成包说明符，生成会失败，不再回退写 jsr 地址。
+
 ## [3.12.3] - 2026-12-01
 
 ### 修复

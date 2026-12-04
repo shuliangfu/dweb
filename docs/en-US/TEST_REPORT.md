@@ -6,14 +6,26 @@
 
 | Item             | Value                                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.12.3                                                                                                                                                                 |
+| Framework        | 3.13.0                                                                                                                                                                 |
 | Test framework   | @dreamer/test@^1.2.5                                                                                                                                                   |
-| Test date        | 2026-12-01 (Asia/Shanghai)                                                                                                                                             |
+| Test date        | 2026-12-04 (Asia/Shanghai)                                                                                                                                             |
 | Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI on `dev` was also green. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.13.0 official CI (2026-12-04)
+
+The `_client.dep.tsx` generator change (plugin pages emit package+subpath
+imports instead of jsr URLs) was verified locally with
+`deno test -A tests/unit/plugin-page-routes.test.ts tests/unit/remote-plugin-module.test.ts tests/unit/plugin-page-url-plugin.test.ts tests/unit/csr-client-builder.test.ts`
+(80 passed, 0 failed on Deno; Bun 73 passed, 2 skipped Deno-only cases; Node
+passed the same files). Official GitHub Actions CI on `dev` (`d433d986`) was
+also green (15:08–15:23, Asia/Shanghai;
+https://github.com/shuliangfu/dweb/actions/runs/47286786475; 9 jobs). The local
+full-suite counts below are unchanged from v3.12.0; the full Deno/Bun/Node
+matrix was not re-run for this patch.
 
 ### v3.12.3 official CI (2026-12-01)
 

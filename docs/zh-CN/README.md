@@ -2199,6 +2199,8 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ### [Unreleased]
 
+### [3.13.0] - 2026-12-04
+
 ### [3.12.3] - 2026-12-01
 
 ### [3.12.2] - 2026-11-30
