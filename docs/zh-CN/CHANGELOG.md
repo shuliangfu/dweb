@@ -1200,7 +1200,7 @@
 - **`configProfileFromRuntimeEnv()`**（**`src/utils/runtime.ts`**）：
   **`main.{env}.ts`** / **`params.{env}.ts` 的 profile 仅**由**
   **`RUNTIME_ENV`**（`dev` | `build` | `start`）决定；未设或非法时默认
-  **`dev`**（本函数**不再**读取 `DENO_ENV`）。
+  **`dev`**。
 - **`initializeConfigManager`**：先 **`preloadDotEnvSync`** 再取 profile，保证
   各层 **`main.ts` import 前** 进程里已有 **`.env`** 注入的键。
 - **`loadMainConfig` / `loadParamsConfig`**：当 profile 为 **`build`** 或
@@ -1224,16 +1224,15 @@
 
 ### 变更
 
-- **`App`**：用 **`RUNTIME_ENV`**（`--dev` / `--build` / `--start`、
-  **`__DWEB_PROD__`**）替代原 **`DENO_ENV` 自动推断**；已设则不覆盖。仅
-  **`RUNTIME_ENV=dev`** 启用 dev 无缓存；**`requestLogger.detailed`** 在
-  **`server.mode=prod`** 或 **`RUNTIME_ENV`** 为 **`build`** / **`start`** 时
+- **`App`**：按 **`RUNTIME_ENV`**（`--dev` / `--build` / `--start`、
+  **`__DWEB_PROD__`**）判断运行阶段；已设则不覆盖。仅 **`RUNTIME_ENV=dev`** 启用
+  dev 无缓存；**`requestLogger.detailed`** 在 **`server.mode=prod`** 或
+  **`RUNTIME_ENV`** 为 **`build`** / **`start`** 时
   开启；**`_ensureClientBuildForRender`** 按 **`RUNTIME_ENV`** 分支。
 - **`initializeServer`**：仅当 **`RUNTIME_ENV=dev`** 时启用
   **`@dreamer/server`** 的 **`dev`**（HMR 等）。
 - **配置**（**`config.ts`**、**`config-loader.ts`**）：profile 来自
-  **`configProfileFromRuntimeEnv()`**，不再用 **`DENO_ENV`** / **`BUN_ENV`** /
-  **`NODE_ENV`** 拼 profile 名。
+  **`configProfileFromRuntimeEnv()`**，只按 **`RUNTIME_ENV`** 拼 profile 名。
 - **渲染与构建**（**`build.ts`**、**`csr-client-*`**、**`load-route-module.ts`**、
   **`render-*.ts`**）：开发态判断与 **`?v=`** 绕过 import 缓存统一用
   **`RUNTIME_ENV`**。
@@ -2199,8 +2198,8 @@
 
 ### 变更
 
-- **Init**：运行时菜单标题上方增加空行。docker-compose 的 service 中移除
-  `DENO_ENV`/`BUN_ENV`。
+- **Init**：运行时菜单标题上方增加空行。docker-compose 的 service 中不再写入
+  环境模式变量。
 - **Init（Bun）**：`package.json` 的 scripts 使用 `bun run`（如
   `bun run src/main.ts`、`bun run dist/server.js`）。Dockerfile 注释使用 i18n 键
   `dockerBaseStageBun`；WORKDIR 注释使用 `dockerWorkDirMountBun`（宿主机执行 bun

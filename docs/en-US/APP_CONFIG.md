@@ -660,8 +660,9 @@ export default config;
 The framework loads `main.{env}.ts` by environment:
 
 - `main.ts`: Default config
-- `main.dev.ts`: Dev (`DENO_ENV=dev` or `NODE_ENV=development`)
-- `main.prod.ts`: Production
+- `main.dev.ts`: Dev (`RUNTIME_ENV=dev`)
+- `main.prod.ts`: Production (merged before `main.build.ts` / `main.start.ts`
+  when `RUNTIME_ENV` is `build` or `start`)
 
 ```typescript
 // config/main.dev.ts

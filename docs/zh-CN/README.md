@@ -356,7 +356,7 @@ sequenceDiagram
 
 ```
 new App(config)
-  → 设置 DENO_ENV（dev/prod）
+  → 设置 RUNTIME_ENV（dev/build/start）
   → 初始化 ServiceContainer
   → 异步 _initializeConfig：
       → 加载 config/main.ts、main.{env}.ts
@@ -1686,11 +1686,11 @@ export default {
 
 #### 5. 配置目录与文件约定
 
-| 文件                   | 说明                                     | 加载时机                 |
-| ---------------------- | ---------------------------------------- | ------------------------ |
-| `config/main.ts`       | 基础配置，所有环境共享                   | App 初始化时             |
-| `config/main.{env}.ts` | 环境覆盖（如 main.dev.ts、main.prod.ts） | 按 DENO_ENV/BUN_ENV 选择 |
-| `config/params.ts`     | 业务参数（功能开关、API 地址等）         | 与 main 系列一起加载     |
+| 文件                   | 说明                                     | 加载时机             |
+| ---------------------- | ---------------------------------------- | -------------------- |
+| `config/main.ts`       | 基础配置，所有环境共享                   | App 初始化时         |
+| `config/main.{env}.ts` | 环境覆盖（如 main.dev.ts、main.prod.ts） | 按 RUNTIME_ENV 选择  |
+| `config/params.ts`     | 业务参数（功能开关、API 地址等）         | 与 main 系列一起加载 |
 
 **配置目录推断**：从入口路径推断（如 `src/backend/main.ts` →
 `src/backend/config`），无法推断时使用默认 `./config`、`./src/config`。

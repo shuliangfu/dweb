@@ -1319,8 +1319,7 @@ and this project adheres to
 
 - **`configProfileFromRuntimeEnv()`** (`src/utils/runtime.ts`): Profile for
   `main.{env}.ts` / `params.{env}.ts` is **only** derived from **`RUNTIME_ENV`**
-  (`dev` | `build` | `start`); default **`dev`** when unset or invalid (no
-  `DENO_ENV` override in this helper).
+  (`dev` | `build` | `start`); default **`dev`** when unset or invalid.
 - **`initializeConfigManager`**: Calls **`preloadDotEnvSync`** before reading
   the profile, then loads layered **`main`/`params`** so `.env` keys are
   available to **`main.ts`** during import.
@@ -1349,17 +1348,15 @@ and this project adheres to
 ### Changed
 
 - **`App`**: Auto-sets **`RUNTIME_ENV`** from argv (`--dev`, `--build`,
-  `--start`) and **`__DWEB_PROD__`** instead of **`DENO_ENV`**; does not
-  override if already set. **Dev no-cache** runs only when
-  **`RUNTIME_ENV=dev`**; **request logger** `detailed` when
-  **`server.mode=prod`** or **`RUNTIME_ENV`** is **`build`** or **`start`**.
-  **`_ensureClientBuildForRender`** branches on **`RUNTIME_ENV`** (dev vs
-  build/start).
+  `--start`) and **`__DWEB_PROD__`**; does not override if already set. **Dev
+  no-cache** runs only when **`RUNTIME_ENV=dev`**; **request logger** `detailed`
+  when **`server.mode=prod`** or **`RUNTIME_ENV`** is **`build`** or
+  **`start`**. **`_ensureClientBuildForRender`** branches on **`RUNTIME_ENV`**
+  (dev vs build/start).
 - **`initializeServer`**: **`@dreamer/server`** `dev` (HMR) only when
   **`RUNTIME_ENV=dev`**.
 - **Config** (`config.ts`, `config-loader.ts`): profile name from
-  **`configProfileFromRuntimeEnv()`** instead of **`DENO_ENV`** / **`BUN_ENV`**
-  / **`NODE_ENV`**.
+  **`configProfileFromRuntimeEnv()`**, based only on **`RUNTIME_ENV`**.
 - **Render / build / CSR** (`build.ts`, `csr-client-*`, `load-route-module.ts`,
   `render-*.ts`): “dev vs prod” and import cache busting use **`RUNTIME_ENV`**
   consistently.
@@ -2417,8 +2414,8 @@ and this project adheres to
 
 ### Changed
 
-- **Init:** Runtime menu has a blank line above the title. Removed
-  `DENO_ENV`/`BUN_ENV` from docker-compose service block.
+- **Init:** Runtime menu has a blank line above the title. The docker-compose
+  service block no longer sets an environment-mode variable.
 - **Init (Bun):** `package.json` scripts use `bun run` (e.g.
   `bun run src/main.ts`, `bun run dist/server.js`). Dockerfile comments use i18n
   key `dockerBaseStageBun`; WORKDIR comment uses `dockerWorkDirMountBun` (bun

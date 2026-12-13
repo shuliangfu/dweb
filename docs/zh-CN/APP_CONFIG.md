@@ -644,8 +644,9 @@ export default config;
 框架会按环境加载 `main.{env}.ts`，例如：
 
 - `main.ts`：默认配置
-- `main.dev.ts`：开发环境（`DENO_ENV=dev` 或 `NODE_ENV=development`）
-- `main.prod.ts`：生产环境
+- `main.dev.ts`：开发环境（`RUNTIME_ENV=dev`）
+- `main.prod.ts`：生产环境（`RUNTIME_ENV=build` 或 `start` 时，先于
+  `main.build.ts` / `main.start.ts` 合并）
 
 ```typescript
 // config/main.dev.ts

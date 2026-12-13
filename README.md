@@ -367,7 +367,7 @@ sequenceDiagram
 
 ```
 new App(config)
-  → Set DENO_ENV (dev/prod)
+  → Set RUNTIME_ENV (dev/build/start)
   → Initialize ServiceContainer
   → Async _initializeConfig:
       → Load config/main.ts, main.{env}.ts
@@ -1657,11 +1657,11 @@ env vars.
 
 #### 5. Config directory and files
 
-| File                   | Description                       | Loaded when         |
-| ---------------------- | --------------------------------- | ------------------- |
-| `config/main.ts`       | Base config, shared across envs   | App init            |
-| `config/main.{env}.ts` | Env override (main.dev.ts, etc.)  | By DENO_ENV/BUN_ENV |
-| `config/params.ts`     | Business params (flags, API URLs) | With main series    |
+| File                   | Description                       | Loaded when      |
+| ---------------------- | --------------------------------- | ---------------- |
+| `config/main.ts`       | Base config, shared across envs   | App init         |
+| `config/main.{env}.ts` | Env override (main.dev.ts, etc.)  | By RUNTIME_ENV   |
+| `config/params.ts`     | Business params (flags, API URLs) | With main series |
 
 **Config dir**: Inferred from entry path (e.g. `src/backend/main.ts` →
 `src/backend/config`); fallback `./config`, `./src/config`.
