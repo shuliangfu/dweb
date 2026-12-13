@@ -375,10 +375,14 @@ export function clearLayoutCache(): void {
 
   /** View：只更新 reactive root 的 viewState；非 view：卸载旧渲染树后重新 renderCSR。 */
   const hmrRenderSnippet = isViewEngine
-    ? `setViewState({ page: PageComponent, routeComponent: match.route.component, props: _hmrPageProps, layouts: _hmrLayouts, skipLayouts }, { force: true });
-    _viewEnsureReactiveRoot(containerId);`
+    ? `RENDER_STATE.lastLayouts = skipLayouts ? [] : _hmrLayouts;
+    setViewState({ page: PageComponent, routeComponent: match.route.component, props: _hmrPageProps, layouts: _hmrLayouts, skipLayouts }, { force: true });
+    if (!_viewReactiveRoot) {
+      _viewEnsureReactiveRoot(containerId);
+    }`
     : `const _container = typeof document !== "undefined" ? document.querySelector("#" + containerId) : null;
     if (_container && typeof _container.replaceChildren === "function") _container.replaceChildren();
+    RENDER_STATE.lastLayouts = skipLayouts ? [] : _hmrLayouts;
     const csrResult = await renderCSR({
       engine,
       component: PageComponent,
@@ -400,6 +404,7 @@ export function clearLayoutCache(): void {
   /** View Hybrid：首屏 setViewState + _viewEnsureReactiveRoot（mount/insert/buildViewTree）；非 View 走 render 的 hydrate()。 */
   const hybridInitBlock = isViewEngine
     ? `${mergeLayoutDataSnippet}
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layouts;
       setViewState({ page: PageComponent, routeComponent: componentPath, props: hydrationData.page || { params: hydrationData.params || {}, query: hydrationData.query || {} }, layouts: skipLayouts ? [] : _layouts, skipLayouts });
       _viewEnsureReactiveRoot(containerId);
       isHydratedRef.current = true;`
@@ -416,6 +421,7 @@ export function clearLayoutCache(): void {
         skipLayouts,
         debug: !!(_win.__DWEB_DEBUG__),
       });
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layouts;
       RENDER_STATE.lastUnmount = hydResult?.unmount ?? null;
       isHydratedRef.current = true;`;
 
@@ -536,10 +542,30 @@ export function clearLayoutCache(): void {
   const onRouteChangeMergeLayoutSnippet = useNestedLayouts
     ? `const layoutListNav = await loadLayouts(match);
       const _navLayoutData = (_navProps && Array.isArray(_navProps.layoutData)) ? _navProps.layoutData : [];
-      const _layoutsNav: LayoutComponent[] = _navLayoutData.length ? layoutListNav.map((l, i) => ({ component: l.component, props: (_navLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> })) : layoutListNav;
+      /**
+       * 两阶段导航首帧常无 layoutData。若此时用空 props 挂布局，load() 数据（如 pathname）会丢，
+       * 共享布局 onCleanup/onMount 还会清掉再写错外壳状态。无 layoutData 时复用上一轮布局 props。
+       */
+      let _layoutsNav: LayoutComponent[];
+      if (_navLayoutData.length) {
+        _layoutsNav = layoutListNav.map((l, i) => ({ component: l.component, props: (_navLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> }));
+      } else {
+        const _prevLayouts = RENDER_STATE.lastLayouts ?? [];
+        _layoutsNav = (!skipLayouts && _prevLayouts.length === layoutListNav.length && _prevLayouts.length > 0)
+          ? layoutListNav.map((l, i) => ({ component: l.component, props: (_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown> }))
+          : layoutListNav;
+      }
       const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`
     : `const _navLayoutData = (_navProps && Array.isArray(_navProps.layoutData)) ? _navProps.layoutData : [];
-      const _layoutsNav = _navLayoutData.length ? layouts.map((l, i) => ({ component: l.component, props: _navLayoutData[i] ?? l.props ?? {} })) : layouts;
+      let _layoutsNav: LayoutComponent[];
+      if (_navLayoutData.length) {
+        _layoutsNav = layouts.map((l, i) => ({ component: l.component, props: (_navLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> }));
+      } else {
+        const _prevLayouts = RENDER_STATE.lastLayouts ?? [];
+        _layoutsNav = (!skipLayouts && _prevLayouts.length === layouts.length && _prevLayouts.length > 0)
+          ? layouts.map((l, i) => ({ component: l.component, props: (_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown> }))
+          : layouts;
+      }
       const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`;
   /**
    * View / React/Preact：由 _renderNavPage 调用；合并 layout、unmount、渲染正文。
@@ -549,19 +575,22 @@ export function clearLayoutCache(): void {
     ? `if (_win.__DWEB_DEBUG__) console.log("[dweb:view] onRouteChange", { component: match.route.component, hasPage: !!PageComponent });
       ${onRouteChangeMergeLayoutSnippet}
       /**
-       * 须先与当前 viewState 比较再决定是否 unmount：若已 unmount 而 setViewState 因语义相同被跳过，
-       * 会再走 _viewEnsureReactiveRoot 用旧状态重建整树 → 页面 onMount 风暴（如路由重复 notify）。
+       * 先与当前 viewState 比较；语义相同则跳过。page/layout 已分 Signal，正常切页不再 unmountPrevious，以免共享布局被卸掉后以空 layoutData 重挂。
        */
       const _nextViewRoot: _ViewStateRoot = { page: PageComponent, routeComponent: match.route.component, props: _pageProps, layouts: skipLayouts ? [] : _layoutsNav, skipLayouts };
       if (_isSameViewStateRoot(getViewState(), _nextViewRoot)) {
         (g as DwebGlobal).__DWEB_ON_READY__?.();
         return;
       }
-      unmountPrevious();
+      /** 保留已有 reactive root：page/layout 分 Signal，切页只更新 page 时共享布局不被卸掉。 */
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;
       setViewState(_nextViewRoot);
-      _viewEnsureReactiveRoot(containerId);
+      if (!_viewReactiveRoot) {
+        _viewEnsureReactiveRoot(containerId);
+      }
       (g as DwebGlobal).__DWEB_ON_READY__?.();`
     : `${onRouteChangeMergeLayoutSnippet}
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;
       unmountPrevious();
       const _container = typeof document !== "undefined" ? document.querySelector("#" + containerId) : null;
       if (_container && typeof _container.replaceChildren === "function") _container.replaceChildren();
@@ -622,6 +651,7 @@ export function clearLayoutCache(): void {
         }
         return;
       }
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsCsr;
       setViewState(_rcrNext);
       if (!_viewReactiveRoot && RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
       if (!_viewReactiveRoot) {
@@ -640,6 +670,7 @@ export function clearLayoutCache(): void {
       if (_container && typeof _container.replaceChildren === "function") _container.replaceChildren();
       ${setLastPathSnippet}
       ${csrRenderCurrentRouteDataSnippet}
+      RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsCsr;
       const csrResult = await renderCSR({
         engine,
         component: PageComponent,
@@ -664,6 +695,7 @@ export function clearLayoutCache(): void {
           ? layouts.map((l, i) => ({ component: l.component, props: (_ldPre[i] ?? l.props ?? {}) as Record<string, unknown> }))
           : layouts;
         const _vs0 = getViewState();
+        RENDER_STATE.lastLayouts = _mergedPre;
         setViewState({
           page: _vs0.page,
           routeComponent: _vs0.routeComponent,
@@ -981,7 +1013,7 @@ export interface ClientRouterLike {
  * 供 client.tsx 的 initApp 调用，保持 client.tsx 简洁。
  */
 /** 共享的渲染状态：存储上次卸载函数，HMR/路由切换前需先调用以清理 Preact/React/Solid 内部状态，避免 __H 等 hooks 冲突 */
-export const RENDER_STATE: { lastUnmount: (() => void) | null } = { lastUnmount: null };
+export const RENDER_STATE: { lastUnmount: (() => void) | null; lastLayouts: LayoutComponent[] | null } = { lastUnmount: null, lastLayouts: null };
 /** 客户端导航 __data 请求代数：快速连点时丢弃过期 __data 响应，避免旧页数据覆盖新页 */
 let _DWEB_NAV_DATA_SEQ = 0;
 ${
@@ -992,7 +1024,9 @@ ${
  * routeComponent：路由扫描时的组件路径（与 match.route.component / hydrationData.component 同源）。
  * Hybrid 首屏 hydrate 的 Page 与后续 loadPageModule 可能是不同函数引用，比较「是否同页」须用路径而非 page 引用。
  */
-type _ViewStateRoot = { page: unknown; routeComponent: string; props: Record<string, unknown>; layouts: LayoutComponent[]; skipLayouts: boolean };
+type _ViewPageState = { page: unknown; routeComponent: string; props: Record<string, unknown> };
+type _ViewLayoutState = { layouts: LayoutComponent[]; skipLayouts: boolean };
+type _ViewStateRoot = _ViewPageState & _ViewLayoutState;
 /** Hybrid 首屏脚本执行时已有内联 __DATA__，先写入 routeComponent，避免与首屏 setViewState 比较时误判为 routeComponent 维度（日志里 why 一直是 routeComponent） */
 const _viewStateBootRoute = ((): string => {
   try {
@@ -1003,9 +1037,22 @@ const _viewStateBootRoute = ((): string => {
     return "";
   }
 })();
-const viewState: Signal<_ViewStateRoot> = createSignal<_ViewStateRoot>({ page: null as unknown, routeComponent: _viewStateBootRoute, props: {} as Record<string, unknown>, layouts: [] as LayoutComponent[], skipLayouts: false });
+/**
+ * page / layout 拆成两个 Signal：客户端切页时只更新 page，共享布局不因根 effect 重跑而被 cleanNode。
+ * 两阶段导航首帧常无 layoutData；若整树重挂，布局会在空 props 下再 mount（例如 pathname 缺省成首页）。
+ */
+const pageState: Signal<_ViewPageState> = createSignal<_ViewPageState>({ page: null as unknown, routeComponent: _viewStateBootRoute, props: {} as Record<string, unknown> });
+const layoutState: Signal<_ViewLayoutState> = createSignal<_ViewLayoutState>({ layouts: [] as LayoutComponent[], skipLayouts: false });
+function getPageState(): _ViewPageState {
+  return pageState.value;
+}
+function getLayoutState(): _ViewLayoutState {
+  return layoutState.value;
+}
 function getViewState(): _ViewStateRoot {
-  return viewState.value;
+  const p = pageState.value;
+  const l = layoutState.value;
+  return { page: p.page, routeComponent: p.routeComponent, props: p.props, layouts: l.layouts, skipLayouts: l.skipLayouts };
 }
 /**
  * 深度稳定序列化：对象键按字典序排序后再 stringify，避免「同一语义、键序不同」导致 canonical 不一致。
@@ -1106,25 +1153,50 @@ function _isSameViewStateRoot(a: _ViewStateRoot, b: _ViewStateRoot): boolean {
  * @param opts.force - HMR 等同路由换新 chunk 时必须写入新 page/layout 引用，即使 canonical 状态与上次相同
  */
 function setViewState(next: _ViewStateRoot, opts?: { force?: boolean }): void {
-  const prev = viewState.value;
+  const prev = getViewState();
   if (!opts?.force && _isSameViewStateRoot(prev, next)) {
     return;
   }
-  viewState.value = next;
+  const prevPage = pageState.value;
+  const prevLayout = layoutState.value;
+  const pageChanged = !!opts?.force ||
+    _routeKeyForViewState(prevPage.routeComponent) !== _routeKeyForViewState(next.routeComponent) ||
+    (prevPage.page == null) !== (next.page == null) ||
+    _canonicalPagePropsForViewState(prevPage.props) !== _canonicalPagePropsForViewState(next.props) ||
+    prevPage.page !== next.page;
+  let layoutChanged = !!opts?.force || prevLayout.skipLayouts !== next.skipLayouts ||
+    prevLayout.layouts.length !== next.layouts.length;
+  if (!layoutChanged) {
+    for (let i = 0; i < next.layouts.length; i++) {
+      if (
+        _canonicalLayoutPropsForViewState(prevLayout.layouts[i]?.props) !==
+          _canonicalLayoutPropsForViewState(next.layouts[i]?.props)
+      ) {
+        layoutChanged = true;
+        break;
+      }
+    }
+  }
+  if (pageChanged) {
+    pageState.value = { page: next.page, routeComponent: next.routeComponent, props: next.props };
+  }
+  if (layoutChanged) {
+    layoutState.value = { layouts: next.layouts, skipLayouts: next.skipLayouts };
+  }
 }
 let _viewReactiveRoot: { unmount: () => void } | null = null;
 
 /** 仅渲染「当前页」的包装组件：返回 getter，getter 内读 getViewState() 并 buildViewTree(page, props)，不包含 layouts。页面内 state（Signal 的 .value）只在本 getter 的 effect 中被读，故仅本层重跑、仅本层 data-view-dynamic 更新。 */
-function _viewPageContent(props: { getViewState: () => { page: unknown; routeComponent: string; props: Record<string, unknown>; layouts: LayoutComponent[]; skipLayouts: boolean } }) {
+function _viewPageContent(_props: Record<string, unknown>) {
   return () => {
-    const s = props.getViewState();
+    const s = getPageState();
     if (_win.__DWEB_DEBUG__) console.log("[dweb:view] PageContent getter", { hasPage: !!s.page });
     if (s.page == null && _win.__DWEB_DEBUG__) console.warn("[dweb:view] PageContent getter: s.page is null");
     return buildViewTree(s.page, s.props, [], true);
   };
 }
 
-/** View 引擎：无 reactive root 时创建。根 effect 读 getViewState() 并直接返回「布局 + _viewPageContent」树，不再包一层 _viewStateRoot getter，故整棵树仅 _viewPageContent 一个 getter，只产生一层 data-view-dynamic。路由变时根 effect 重跑，页面内 state 变时仅 _viewPageContent 的 getter 重跑。 */
+/** View 引擎：无 reactive root 时创建。根 effect 只读 getLayoutState()；页面由 _viewPageContent 读 getPageState()。切页只更新 page 时共享布局不被 cleanNode；layoutData 到达后再更新 layout Signal。 */
 function _viewEnsureReactiveRoot(containerId: string): void {
   const el = typeof document !== "undefined" ? document.querySelector("#" + containerId) : null;
   if (!el) {
@@ -1139,9 +1211,9 @@ function _viewEnsureReactiveRoot(containerId: string): void {
     const host = el as HTMLElement;
     const rootFn = () => {
       return () => {
-        const s = getViewState();
-        if (_win.__DWEB_DEBUG__) console.log("[dweb:view] root effect", { hasPage: !!s.page, layoutsLen: s.layouts?.length ?? 0, skipLayouts: s.skipLayouts });
-        return buildViewTree(_viewPageContent, { getViewState }, s.layouts, s.skipLayouts);
+        const s = getLayoutState();
+        if (_win.__DWEB_DEBUG__) console.log("[dweb:view] root effect", { layoutsLen: s.layouts?.length ?? 0, skipLayouts: s.skipLayouts });
+        return buildViewTree(_viewPageContent, {}, s.layouts, s.skipLayouts);
       };
     };
     let dispose: () => void;

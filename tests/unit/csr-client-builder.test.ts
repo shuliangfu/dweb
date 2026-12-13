@@ -290,6 +290,67 @@ describe("CSR 客户端构建器 (csr-client-builder.ts)", () => {
       expect(code).toContain("(a.page == null) !== (b.page == null)");
     });
 
+    it("View 生成物应将 page/layout 拆成独立 Signal，切页首帧无 layoutData 时复用上一轮布局且不 unmount 整树", () => {
+      const code = generateClientDepContent(
+        "view",
+        [
+          {
+            componentPath: "index",
+            fullPath: "/tmp/routes/index.tsx",
+            importName: "Route_index",
+          },
+        ],
+        "/tmp/routes",
+        false,
+        [],
+        "hybrid",
+        {},
+      );
+
+      expect(code).toContain("const pageState: Signal<_ViewPageState>");
+      expect(code).toContain("const layoutState: Signal<_ViewLayoutState>");
+      expect(code).toContain("function getPageState()");
+      expect(code).toContain("function getLayoutState()");
+      expect(code).toContain("RENDER_STATE.lastLayouts");
+      expect(code).toContain("const _prevLayouts = RENDER_STATE.lastLayouts");
+      expect(code).toContain("getLayoutState()");
+      // 根 effect 只订 layout，切页更新 page 时不 cleanNode 共享布局
+      expect(code).toContain("const s = getLayoutState();");
+      expect(code).toContain("const s = getPageState();");
+      // 正常客户端导航保留 reactive root，不再先 unmountPrevious 再 setViewState(_nextViewRoot)
+      expect(code).not.toContain(
+        "unmountPrevious();\n      setViewState(_nextViewRoot);",
+      );
+      expect(code).toContain(
+        "RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;",
+      );
+      expect(code).toContain("if (!_viewReactiveRoot) {");
+    });
+
+    it("React 生成物也应在无 layoutData 时复用上一轮布局 props（两阶段首帧）", () => {
+      const code = generateClientDepContent(
+        "react",
+        [
+          {
+            componentPath: "index",
+            fullPath: "/tmp/routes/index.tsx",
+            importName: "Route_index",
+          },
+        ],
+        "/tmp/routes",
+        false,
+        [],
+        "hybrid",
+        {},
+      );
+
+      expect(code).toContain("RENDER_STATE.lastLayouts");
+      expect(code).toContain("const _prevLayouts = RENDER_STATE.lastLayouts");
+      expect(code).toContain(
+        "RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;",
+      );
+    });
+
     it("View 生成物应支持 __DWEB_MISMATCH_MODE__ continue|assert 走 hydrate，默认仍 wipe+mount", () => {
       const code = generateClientDepContent(
         "view",
