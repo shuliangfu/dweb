@@ -4,16 +4,29 @@
 
 ## 📋 Test Overview
 
-| Item             | Value                                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.13.0                                                                                                                                                                 |
-| Test framework   | @dreamer/test@^1.2.5                                                                                                                                                   |
-| Test date        | 2026-12-04 (Asia/Shanghai)                                                                                                                                             |
-| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI on `dev` was also green. Historical sections below keep earlier version and CI records. |
+| Item             | Value                                                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework        | 3.13.1                                                                                                                                                                                                          |
+| Test framework   | @dreamer/test@^1.2.5                                                                                                                                                                                            |
+| Test date        | 2026-12-13 (Asia/Shanghai)                                                                                                                                                                                      |
+| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI status for this release is recorded in the v3.13.1 section below. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.13.1 release check (2026-12-13)
+
+The client navigation first-frame layout reuse fix was verified locally with
+`deno test -A tests/unit/csr-client-builder.test.ts` (36 passed, 0 failed),
+including the 2 new cases. Official GitHub Actions CI on `dev` for the fix
+commit `c61d544e` was green (9 jobs;
+https://github.com/shuliangfu/dweb/actions/runs/49124216570). CI for the docs
+commit `4c1823ae` (https://github.com/shuliangfu/dweb/actions/runs/49124247541)
+had 8 of 9 jobs green and `test-node (macos-latest)` still in progress when
+3.13.1 was released at the user's request; it was not fully green at that time.
+The local full-suite counts below are unchanged from earlier versions; the full
+Deno/Bun/Node matrix was not re-run locally for this patch.
 
 ### v3.13.0 official CI (2026-12-04)
 

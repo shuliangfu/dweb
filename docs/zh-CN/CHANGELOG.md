@@ -9,6 +9,22 @@
 
 ## [Unreleased]
 
+## [3.13.1] - 2026-12-13
+
+### 修复
+
+- **客户端切页不再闪共享布局背景**：两阶段客户端导航的首帧常常没有
+  `layoutData`。生成的客户端在这一帧改为复用上一轮布局 props
+  （`RENDER_STATE.lastLayouts`），不再用空 props 挂共享布局。View 引擎把 page 与
+  layout 状态拆成独立 Signal，正常客户端切页保留已有 reactive root，不再卸载
+  整树，避免共享布局被空数据重挂。
+
+### 变更
+
+- **文档**：README、`APP_CONFIG.md` 与 `CHANGELOG.md`（中英文）改为说明
+  `main.{env}.ts` 配置 profile 按 `RUNTIME_ENV` 选择，不再写 `DENO_ENV` /
+  `BUN_ENV`。
+
 ## [3.13.0] - 2026-12-04
 
 ### 变更

@@ -10,6 +10,25 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.13.1] - 2026-12-13
+
+### Fixed
+
+- **Client navigation no longer flashes the shared layout background**: on
+  two-phase client navigation the first frame often has no `layoutData`. The
+  generated client now reuses the previous layout props
+  (`RENDER_STATE.lastLayouts`) in that frame instead of mounting shared layouts
+  with empty props. In the View engine, page and layout state are split into
+  separate signals, and normal client navigation keeps the existing reactive
+  root instead of unmounting the whole tree, so shared layouts are not remounted
+  with empty data.
+
+### Changed
+
+- **Docs**: README, `APP_CONFIG.md` and `CHANGELOG.md` (en-US and zh-CN) now
+  describe `main.{env}.ts` config profiles as selected by `RUNTIME_ENV` instead
+  of `DENO_ENV` / `BUN_ENV`.
+
 ## [3.13.0] - 2026-12-04
 
 ### Changed
