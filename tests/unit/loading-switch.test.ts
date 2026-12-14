@@ -129,7 +129,7 @@ describe("render.loading switch", () => {
         label + ")",
       async () => {
         const tmp = await makeTempDir({
-          dir: ".",
+          dir: "tests",
           prefix: "dweb-loading-off-",
         });
         try {
@@ -161,7 +161,10 @@ describe("render.loading switch", () => {
       "CSR first paint render.loading true: overlay with directory _loading (" +
         label + ")",
       async () => {
-        const tmp = await makeTempDir({ dir: ".", prefix: "dweb-loading-on-" });
+        const tmp = await makeTempDir({
+          dir: "tests",
+          prefix: "dweb-loading-on-",
+        });
         try {
           await mkdir(join(tmp, "user"), { recursive: true });
           await writeTextFile(
@@ -187,7 +190,10 @@ describe("render.loading switch", () => {
   }
 
   it("CSR first paint render.loading true without _loading: default spinner", async () => {
-    const tmp = await makeTempDir({ dir: ".", prefix: "dweb-loading-spin-" });
+    const tmp = await makeTempDir({
+      dir: "tests",
+      prefix: "dweb-loading-spin-",
+    });
     try {
       await mkdir(join(tmp, "user"), { recursive: true });
       const html = await renderShell(tmp, true, false);

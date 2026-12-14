@@ -6,6 +6,7 @@
  */
 import "../setup.ts";
 import { describe, expect, it } from "@dreamer/test";
+import { esbuild } from "@dreamer/esbuild";
 import { chromium } from "playwright";
 import { generateClientDepContent } from "../../src/feature/csr-client-dep.ts";
 
@@ -45,17 +46,12 @@ async function transitionHelperJs(): Promise<string> {
     "};",
   ].join("\n");
   const ts = src.slice(start, i) + "\n" + stubs;
-  const out = await Deno.makeTempFile({ suffix: ".ts" });
-  const js = out.replace(/\.ts$/, ".js");
-  await Deno.writeTextFile(out, ts);
-  const cmd = new Deno.Command(Deno.execPath(), {
-    args: ["bundle", "--quiet", "-o", js, out],
-    stdout: "null",
-    stderr: "piped",
+  const result = await esbuild.transform(ts, {
+    loader: "ts",
+    format: "esm",
+    target: "es2022",
   });
-  const res = await cmd.output();
-  if (!res.success) throw new Error(new TextDecoder().decode(res.stderr));
-  return await Deno.readTextFile(js);
+  return result.code;
 }
 
 describe("page transition runtime (overlap + layout pathname)", () => {
@@ -83,6 +79,9 @@ describe("page transition runtime (overlap + layout pathname)", () => {
           "</body></html>",
       );
       await page.addScriptTag({ content: helper });
+      await page.addScriptTag({
+        content: "globalThis.__name = (target) => target;",
+      });
       const result = await page.evaluate(async () => {
         const g = globalThis as unknown as {
           __pt: {

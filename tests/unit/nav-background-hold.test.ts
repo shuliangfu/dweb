@@ -7,6 +7,7 @@
  */
 import "../setup.ts";
 import { describe, expect, it } from "@dreamer/test";
+import { esbuild } from "@dreamer/esbuild";
 import { chromium } from "playwright";
 import { generateClientDepContent } from "../../src/feature/csr-client-dep.ts";
 
@@ -35,17 +36,12 @@ async function helperJs(): Promise<string> {
   const end = src.indexOf(endMarker, start) + endMarker.length;
   const ts = src.slice(start, end) +
     "\n(globalThis as unknown as Record<string, unknown>).__release = _dwebReleasePageBackground;\n";
-  const out = await Deno.makeTempFile({ suffix: ".ts" });
-  const js = out.replace(/\.ts$/, ".js");
-  await Deno.writeTextFile(out, ts);
-  const cmd = new Deno.Command(Deno.execPath(), {
-    args: ["bundle", "--quiet", "-o", js, out],
-    stdout: "null",
-    stderr: "piped",
+  const result = await esbuild.transform(ts, {
+    loader: "ts",
+    format: "esm",
+    target: "es2022",
   });
-  const res = await cmd.output();
-  if (!res.success) throw new Error(new TextDecoder().decode(res.stderr));
-  return await Deno.readTextFile(js);
+  return result.code;
 }
 
 const PAGE = '<!DOCTYPE html><html class="home"><head><style>' +
@@ -89,6 +85,9 @@ describe("client navigation class deferral", () => {
       );
       await page.goto("http://dweb.test/");
       await page.addScriptTag({ content: helper });
+      await page.addScriptTag({
+        content: "globalThis.__name = (target) => target;",
+      });
       await page.waitForTimeout(100);
       expect(await page.evaluate(cls)).toEqual(HOME);
 
