@@ -1252,13 +1252,14 @@ export default function Users(
 
 ### 特殊文件说明
 
-| 文件名           | 说明       | 是否必须    | 作用                                         |
-| ---------------- | ---------- | ----------- | -------------------------------------------- |
-| `_app.tsx`       | 应用根组件 | ✅ **必须** | 定义 HTML 结构，所有页面都会包裹在这个组件中 |
-| `_layout.tsx`    | 布局组件   | ❌ 可选     | 全局布局，所有路由都会使用这个布局           |
-| `_404.tsx`       | 404 页面   | ❌ 可选     | 路由不匹配时显示的页面                       |
-| `_error.tsx`     | 错误页面   | ❌ 可选     | 发生错误时显示的页面                         |
-| `_middleware.ts` | 路由中间件 | ❌ 可选     | 路由级别的中间件，在路由匹配前执行           |
+| 文件名           | 说明       | 是否必须    | 作用                                                                                                                                                                                                                                                                    |
+| ---------------- | ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_app.tsx`       | 应用根组件 | ✅ **必须** | 定义 HTML 结构，所有页面都会包裹在这个组件中                                                                                                                                                                                                                            |
+| `_layout.tsx`    | 布局组件   | ❌ 可选     | 布局组件。`routes` 根目录和任意多层子目录都可以放，包括动态目录 `[id]`、`[...slug]`、`[[id]]`。从匹配到的路由文件所在目录逐级向上收集，由外到内包裹页面，层数不设上限。静态兄弟路由不会套用旁边动态目录的布局                                                           |
+| `_404.tsx`       | 404 页面   | ❌ 可选     | 路由不匹配时显示的页面                                                                                                                                                                                                                                                  |
+| `_error.tsx`     | 错误页面   | ❌ 可选     | 发生错误时显示的页面                                                                                                                                                                                                                                                    |
+| `_middleware.ts` | 路由中间件 | ❌ 可选     | 路由中间件，在路由匹配前执行。`routes` 根目录和任意多层子目录都可以放，包括动态目录 `[id]`、`[...slug]`、`[[id]]`。从匹配到的路由文件所在目录逐级向上收集，由外到内执行，层数不设上限。静态兄弟路由不会执行旁边动态目录的中间件                                         |
+| `_loading.tsx`   | CSR 加载   | ❌ 可选     | 覆盖全屏 `#dweb-loading-overlay` 的内容。`routes` 下任意多层目录都可以放 `_loading.tsx`（如 `routes/a/b/c/_loading.tsx`），从当前路由目录逐级向上查找，就近的生效，层数不设上限；都没有时用根级 `routes/_loading.tsx`。需设置 `render.loading: true` 才生效（默认关闭） |
 
 **文件处理规则**：
 
@@ -2025,24 +2026,25 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 ### 类型导出
 
-| 类型                | 说明                                                             |
-| ------------------- | ---------------------------------------------------------------- |
-| `AppConfig`         | 应用配置接口                                                     |
-| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                |
-| `IApp`              | App 类接口                                                       |
-| `AppPlugin`         | 插件类型                                                         |
-| `AppMiddleware`     | 中间件类型                                                       |
-| `AppStage`          | 生命周期阶段                                                     |
-| `Context`           | 路由中间件上下文（HttpContext 别名）                             |
-| `Next`              | 中间件 next 函数类型                                             |
-| `SocketConfig`      | 实时通信配置（socketio \| websocket）                            |
-| `ConsoleContext`    | 控制台动作上下文对象（含 args、options、app、log、signal、cwd）  |
-| `ConsoleMiddleware` | 控制台全局中间件函数类型                                         |
-| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）              |
-| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                             |
-| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）            |
-| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status） |
-| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                      |
+| 类型                | 说明                                                                         |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `AppConfig`         | 应用配置接口                                                                 |
+| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                            |
+| `IApp`              | App 类接口                                                                   |
+| `AppPlugin`         | 插件类型                                                                     |
+| `AppMiddleware`     | 中间件类型                                                                   |
+| `AppStage`          | 生命周期阶段                                                                 |
+| `Context`           | 路由中间件上下文（HttpContext 别名）                                         |
+| `Next`              | 中间件 next 函数类型                                                         |
+| `SocketConfig`      | 实时通信配置（socketio \| websocket）                                        |
+| `ConsoleContext`    | 控制台动作上下文对象（含 args、options、app、log、signal、cwd）              |
+| `ConsoleMiddleware` | 控制台全局中间件函数类型                                                     |
+| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                          |
+| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                         |
+| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型 |
+| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                        |
+| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）             |
+| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                  |
 
 ---
 

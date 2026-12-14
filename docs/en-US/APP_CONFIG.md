@@ -22,7 +22,7 @@ with the following main sections:
 | `pluginManagerOptions`       | PluginManagerOptions          | Plugin manager options (autoActivate, continueOnError, enableHotReload, etc.)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `server`                     | ServerOptions                 | Server configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `router`                     | RouterOptions                 | Router configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `render`                     | object                        | Render config (`engine`, `mode`, `debug`, etc.; see render-related sections below and [View View Template Engine](#view-view-template-engine))                                                                                                                                                                                                                                                                                                                                                         |
+| `render`                     | object                        | Render config (`engine`, `mode`, `debug`, `loadCache`, `ssr`, `ssg`, `hydration`, `transition`, `loading`; `loading` controls the CSR fullscreen loading overlay `#dweb-loading-overlay`, default off. See render-related sections below and [View View Template Engine](#view-view-template-engine))                                                                                                                                                                                                  |
 | `build`                      | BuildAppConfig                | Build configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `logger`                     | LoggerConfig                  | Logger configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `securityHeaders`            | boolean \| object             | Security headers; **on by default outside `dev`** (`false` to escape); CSP still explicit — see [PRODUCTION_CHECKLIST](./PRODUCTION_CHECKLIST.md)                                                                                                                                                                                                                                                                                                                                                      |
@@ -161,6 +161,8 @@ const config: AppConfig = {
     /** SSR config (when mode is ssr). hydrate: enable client hydration (default true). */
     ssr: {
       hydrate: true,
+      /** Streaming SSR; default false; only engine: "view". */
+      // stream: false,
     },
     /** SSG config (when mode is ssg) */
     ssg: {
@@ -169,13 +171,25 @@ const config: AppConfig = {
       dynamicRoutes: { "/user/[id]": ["1", "2", "3"] },
       /** Enable client hydration for pre-rendered HTML (default true). */
       hydrate: true,
+      /** Preload HTML into memory at startup. true uses defaults; or { maxPages, maxSizeMb } (about 200 pages / 10 MB). */
+      // preloadHtml: true,
     },
     /**
      * View-only whole-page hydration mismatch strategy (Hybrid/SSR).
      * Unset = wipe+mount (today's default). React/Preact: unsupported / ignored.
      * continue | assert → view hydrate; remount → wipe+mount.
      */
+    /** Shared client route transition; pages may export const transition to override. */
+    // transition: "push",
+    // transition: { type: "circular-reveal", durationMs: 420, origin: "50% 50%" },
     // hydration: { mismatchMode: "continue" },
+    /** Short-lived in-memory cache for page load() results; default off; true or { ttlMs } (default 1s). Anonymous read-only pages only. */
+    // loadCache: false,
+    /** CSR fullscreen loading overlay #dweb-loading-overlay; default off. Only true shows it, and only then does _loading.tsx take effect. See "CSR loading". */
+    // loading: true,
+    /** CSR route-module preload; default off. true preloads every other page. When written as an object, routes is required; omitted depth, exclude, and concurrency do not limit. See "CSR page preload". */
+    // preload: true,
+    // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
   },
 
   // ========== Build config ==========
@@ -231,6 +245,12 @@ const config: AppConfig = {
       silent: false,
       logLevel: "info",
     },
+    /** Dev cache tuning; framework defaults when unset. */
+    // devCache: {
+    //   maxCssRouteCacheSize: 500, // max CSS route module cache entries (default 500)
+    //   maxVersionMapSize: 2000, // max module version map entries (default 2000)
+    //   evictionBatchInterval: 50, // module version map eviction interval (default 50)
+    // },
   },
 
   // ========== Logger config ==========
@@ -344,6 +364,20 @@ const config: AppConfig = {
   // },
   // csrf: false, // opt out for a pure API or cookieless clients
 
+  // ========== Security and observability (optional; defaults in "1. AppConfig Structure Overview" and "Nested Config Fields" below) ==========
+  // securityHeaders: false, // low-impact security headers on by default outside dev; false disables
+  // securityHeaders: { contentSecurityPolicy: "default-src 'self'" },
+  // cors: { origin: ["https://app.example.com"], credentials: true }, // off by default; use an allowlist in production
+  // compression: false, // on by default outside dev
+  // rateLimit: { windowMs: 60_000, max: 120 }, // on by default outside dev
+  // trustProxy: false, // default false; enable only behind a proxy that strips spoofed forwarded headers
+  // allowBrotliRequestEncoding: false, // default false; inbound Content-Encoding: br gets 415
+  // metrics: true, // off by default; Prometheus-style /metrics
+  // upload: { localDir: "./uploads", requireAuth: true }, // not mounted by default
+  // onRequestEnd: ({ path, method, status, durationMs }) => {},
+  // onSSREnd: ({ path, mode, engine, durationMs, ok }) => {},
+  // console: { slim: true }, // kind: "console" only; cold-start slim
+
   // ========== Plugins ==========
   // Plugins need name, version; optionally implement hooks (onInit, onRequest, onResponse, etc.)
   // Framework manages install/activate via PluginManager; plugins don't implement those
@@ -418,6 +452,10 @@ enables **client hydration** (injecting `globalThis.__DATA__` and the client
 script so the current page becomes interactive after load, e.g. counters and
 click handlers, without enabling client-side routing).
 
+- **`render.loadCache`** (default **off**): short-lived in-memory cache for SSR
+  page `load()` results.\
+  Only `true` or `{ ttlMs }` enables it. The key contains only URL+params and
+  **no session**, so do not enable it for personalized pages.
 - **`render.ssr.hydrate`** (default `true`): When `mode` is `ssr`, if `true` the
   server injects hydration data and `_client.js` into the HTML; the client
   hydrates the current page only. Link clicks perform full page navigation (no
@@ -446,6 +484,149 @@ click handlers, without enabling client-side routing).
 Both options require `@dreamer/router@^1.0.10` on the client (used by the
 generated client bundle) so that when `hydrate` is enabled, link clicks use full
 page navigation instead of client-side routing.
+
+---
+
+### CSR loading (`render.loading`, `_loading`)
+
+The fullscreen loading overlay `#dweb-loading-overlay` is controlled by
+`render.loading`, which is **off by default** (unset means off).
+
+- `render.loading` unset or `false`: the CSR first-paint HTML does not emit
+  `#dweb-loading-overlay` or its loading styles, client navigations do not
+  create the overlay, and neither `routes/_loading.tsx` nor a `_loading.tsx` in
+  any directory under `routes` has any effect.
+- `render.loading: true`: the CSR first paint and client navigations show
+  `#dweb-loading-overlay`, with a centered spinner by default. During a page
+  transition the loading is still suppressed as before.
+
+```ts
+render: {
+  mode: "csr",
+  loading: true,
+},
+```
+
+The page slot inside `#app` no longer renders a `.dweb-loading` placeholder.
+
+When enabled, `_loading` replaces the overlay content:
+
+- `routes/_loading.tsx`: root custom loading
+- Directory `_loading.tsx`: any directory under `routes`, at any depth, may
+  contain a `_loading.tsx`, for example `routes/a/b/c/_loading.tsx`. Lookup
+  starts at the current route's directory and walks up to `routes/`; the nearest
+  file wins, with no depth limit.
+
+`.jsx`, `.ts`, and `.js` are also supported. Without `_loading`, the built-in
+spinner is used.
+
+### CSR page preload (`render.preload`)
+
+Client route-module preload is controlled by `render.preload`, which is **off by
+default** (unset means off).
+
+- `render.preload` unset or `false`: same as today — no preload requests.
+- `render.preload: true`: after the **current first screen** is ready, the
+  client concurrently preloads every other client-loadable route page module
+  (`ROUTE_LOADERS` / route chunks). It does not request `/__data`, and it does
+  not prerender or replace the current page DOM. Dynamic routes still preload
+  their route module when concrete params are unknown. The current page and API
+  routes are skipped; preload failures do not affect the current page. Full
+  preload includes `_404` / `_500` when present.
+- `render.preload: { ... }`: when written as an object, `routes` is required. An
+  object without `routes` does not enable preload. Omitted `depth`, `exclude`,
+  and `concurrency` do not limit. Fields:
+  - `depth`: optional; omitted means no depth limit. Max path-segment depth from
+    the route-table path. `/` is 0, `/about` is 1, `/docs/a` is 2, `/a/b/c`
+    is 3. `depth: 1` keeps routes with depth ≤ 1 (including the homepage).
+  - `routes`: required for the object form. Include list. Entries may be exact
+    paths, segment wildcards, or RegExp. Matching uses **route-table paths**
+    (e.g. `/user/[id]`), not a concrete request URL.
+  - `exclude`: optional; omitted means nothing is excluded. Exclude list with
+    the same pattern rules as `routes` (applied last).
+  - `concurrency`: max parallel module loads. Unset means no limit.
+
+Wildcard `*` matches **one** path segment:
+
+- `/` is only the homepage; `/*` means **all** routes (unlike `/`).
+- `/docs/*` matches `/docs/a`, not `/docs`, and not `/docs/a/b`.
+- `/docs/*/index` matches `/docs/a/index`; `/docs/*/*` matches `/docs/a/b`.
+
+When both `depth` and `routes` are set, the intersection is kept. With path
+filters (`depth` / `routes` / `exclude`), `_404` / `_500` are **not** added
+unless `routes` explicitly matches them (e.g. `"/_404"` or `"_404"`).
+
+The first screen is the page opened for this visit (not necessarily `/`); the
+current page is always skipped.
+
+```ts
+render: {
+  mode: "csr",
+  // preload: true,
+  preload: {
+    depth: 1,
+    routes: ["/", "/about", "/docs/*", /^\/help/],
+    exclude: ["/admin", "/admin/*"],
+    concurrency: 6,
+  },
+},
+```
+
+### Client page transitions (`transition`)
+
+For **client-side route changes** (CSR, Hybrid, and SSR/SSG **after hydrate when
+client routing is used**), set a shared effect with `render.transition`. **Full
+document reloads are not animated.**
+
+- **Shared default**: `render.transition`
+  - string: effect name, e.g. `"push"`
+  - object: `{ type, durationMs?, easing?, origin? }` (`name` aliases `type`;
+    `origin` for wipe / circular-reveal)
+- **Per-page override**: on the page module, use an effect name, the object
+  form, or a function:
+
+```ts
+export const transition = "fade-shift";
+
+export const transition = async function (ctx: PageContext) {
+  return "push";
+};
+```
+
+The function may be sync or async and may return an effect name, an options
+object, or nothing. No return value means the page does not override the shared
+setting. `ctx` is `PageContext`, the same type as `LoadContext`. On a client
+navigation it includes the current `url`, `pathname`, `path`, `search`,
+`params`, `query`, `cookies`, and `req`. `app`, `container`, `session`, and
+`res` are server fields and are not present for this browser call.
+
+- **Demo**: `examples/view-csr/basic` → `/transitions` lists every effect for
+  manual testing
+
+**Built-in names** (`none` disables animation):
+
+| Name                       | Description                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`                     | No animation                                                                                                                                                                                                                    |
+| `push`                     | Enter from right / leave left (forward)                                                                                                                                                                                         |
+| `pop`                      | Enter from left / leave right (back)                                                                                                                                                                                            |
+| `slide-up`                 | Enter from bottom                                                                                                                                                                                                               |
+| `slide-down` / `slide-top` | Enter from top (same family)                                                                                                                                                                                                    |
+| `fade`                     | Cross-fade                                                                                                                                                                                                                      |
+| `fade-shift`               | Fade with a slight vertical shift                                                                                                                                                                                               |
+| `zoom-in`                  | Scale up from center                                                                                                                                                                                                            |
+| `zoom-out` / `scale-down`  | Scale down / fade out (same family)                                                                                                                                                                                             |
+| `parallax`                 | Layers move at different speeds                                                                                                                                                                                                 |
+| `flip`                     | 3D flip                                                                                                                                                                                                                         |
+| `page-curl`                | Book-curl **approximation** (not real paper physics)                                                                                                                                                                            |
+| `fold`                     | Vertical fold open/close                                                                                                                                                                                                        |
+| `circular-reveal`          | Circular clip reveal (`origin` optional)                                                                                                                                                                                        |
+| `wipe`                     | Directional wipe (`origin` optional)                                                                                                                                                                                            |
+| `spring`                   | Spring-like scale easing                                                                                                                                                                                                        |
+| `shared-element` / `hero`  | Shared element: elements with the same `data-dweb-shared="id"` get matching `view-transition-name` values and animate via the View Transitions API when available; otherwise falls back to a full-page fade. `hero` is an alias |
+| `container-transform`      | Container expand **approximation** (scale + radius); not a full Material container transform                                                                                                                                    |
+
+Gesture-driven (scrubbed) transitions are **not implemented** yet.
 
 ---
 
@@ -478,6 +659,130 @@ controls Hybrid/SSR first-paint wipe+mount vs `hydrate`.
 **Session**: For stateful apps, combine View with `config.session`
 (`@dreamer/session`). Once `session` is set, `ctx.session` is available in
 `load()`, API handlers, and middleware. See [Session Config](#session-config).
+
+---
+
+### Nested Config Fields
+
+The nested fields of the config types referenced by `AppConfig` are listed below
+so every available option can be looked up. Defaults and behavior follow the
+corresponding library.
+
+**`render`**
+
+| Field                           | Type                                                             | Description                                                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render.debug`                  | boolean                                                          | Render debug logs; default true in dev                                                                                                                                 |
+| `render.engine`                 | `"react" \| "preact" \| "view"`                                  | Template engine                                                                                                                                                        |
+| `render.mode`                   | `"ssr" \| "csr" \| "ssg" \| "hybrid"`                            | Render mode                                                                                                                                                            |
+| `render.loadCache`              | boolean \| `{ ttlMs?: number }`                                  | Short-lived in-memory cache for page `load()` results; default off                                                                                                     |
+| `render.ssr.hydrate`            | boolean                                                          | SSR client hydration; default true                                                                                                                                     |
+| `render.ssr.stream`             | boolean                                                          | Streaming SSR; default false; only `engine: "view"`                                                                                                                    |
+| `render.ssg.outputDir`          | string                                                           | Output directory for pre-rendered HTML                                                                                                                                 |
+| `render.ssg.routes`             | string[]                                                         | Paths to pre-render                                                                                                                                                    |
+| `render.ssg.dynamicRoutes`      | Record<string, string[]>                                         | Expand dynamic routes by params                                                                                                                                        |
+| `render.ssg.hydrate`            | boolean                                                          | SSG client hydration; default true                                                                                                                                     |
+| `render.ssg.preloadHtml`        | boolean \| `{ maxPages?: number; maxSizeMb?: number }`           | Preload HTML into memory at startup                                                                                                                                    |
+| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                            | Whole-page hydration mismatch strategy, View only                                                                                                                      |
+| `render.transition`             | effect name \| `{ type?, name?, durationMs?, easing?, origin? }` | Shared client route transition                                                                                                                                         |
+| `render.loading`                | boolean                                                          | CSR fullscreen loading overlay `#dweb-loading-overlay`, **default off**; only `true` shows it, and `_loading` has no effect while off                                  |
+| `render.preload`                | boolean \| `{ routes, depth?, exclude?, concurrency? }`          | CSR route-module preload, **default off**; `true` preloads every other page; object form requires `routes`; omitted `depth`, `exclude`, and `concurrency` do not limit |
+
+**`server` (`ServerOptions`)**: `mode`, `port`, `host`, `onListen`, `onError`,
+`logger`, `debug`, `shutdownTimeout`, `lang`, `dev` (`hmr`: `enabled`, `path`,
+`clientScript`; `watch`: `paths`, `ignore`, `options.recursive`; `lang`;
+`builder`).
+
+**`router` (`RouterOptions`)**: `routesDir`, `apiMode`, `redirects`,
+`middlewares`, `skipAppValidation`, `apiOnly`, `debug`, `lang`.
+
+**`pluginManagerOptions` (`PluginManagerOptions`)**: `autoActivate`,
+`continueOnError`, `enableHotReload`, `hotReloadInterval`, `resourceLimits`.
+
+**`build` (`BuildAppConfig`)**
+
+- `build.server`: `entry`, `output`, `target`, `compile` (`minify`,
+  `legalComments`, `sourcemap`, `platform`, `standalone`), `external`,
+  `externalNpm`, `useNativeCompile`, `excludePaths`, `debug`, `logger`, `lang`.
+- `build.client`: `entry`, `entries`, `output`, `engine`,
+  `serverSideRouteBundle`, `bundle` (`minify`, `legalComments`, `sourcemap`,
+  `splitting`, `format`, `external`, `alias`, `chunkNames`, etc.), `html`
+  (`template`, `title`), `plugins`, `sourcemap`, `cssImport`, `debug`, `logger`,
+  `lang`.
+- `build.assets`: `css` (`extract`, `minify`, `autoprefix`), `images`
+  (`compress`, `format`, `hash`, `quality`), `publicDir`, `assetsDir`,
+  `exclude`.
+- `build.build`: `mode`, `clean`, `cache`, `incremental`, `watch`, `onProgress`,
+  `silent`, `slowBuildThreshold`, `validateConfig`, `logLevel`, `reportHTML`,
+  `skipOutputLog`.
+- `build.devCache`: `maxCssRouteCacheSize` (default 500), `maxVersionMapSize`
+  (default 2000), `evictionBatchInterval` (default 50).
+- `build.validateConfig`, `build.lang`.
+
+**`logger` (`LoggerConfig`)**: `level`, `format`, `output` (`console`, `file`),
+`color`, `showTime`, `showLevel`, `tags`, `context`, `filter`, `sampling`,
+`maxMessageLength`.
+
+**`securityHeaders` (object form `SecurityHeadersConfig`)**: `enabled`,
+`contentSecurityPolicy`, `frameOptions` (`"DENY" \| "SAMEORIGIN" \| false`),
+`referrerPolicy`, `permissionsPolicy`, `headers` (extra response headers;
+override default security headers with the same name).
+
+**`cors` (object form `CorsOptions`)**: `origin`, `methods`, `allowedHeaders`,
+`exposedHeaders`, `credentials`, `maxAge`.
+
+**`csrf` (object form `CsrfOptions`)**: `cookieName`, `headerName`, `fieldName`,
+`cookieOptions`, `tokenGenerator`, `shouldSkip`, `shouldVerify`, `errorMessage`.
+
+**`compression` (object form `CompressionOptions`)**: `level`, `threshold`,
+`filter`, `enableBrotli`.
+
+**`rateLimit` (object form)**: `windowMs`, `max`, `skipSuccessfulRequests`,
+`skipFailedRequests`, `trustProxy`, `keyGenerator`, `skip`, `message`,
+`statusCode`.
+
+**`metrics` (object form `MetricsOptions`)**: `enabled`, `endpoint`,
+`includePercentiles`, `maxSamples`, `extractLabels`.
+
+**`cookie` (`CookieAppConfig`)**: `secret` (HMAC signing secret for the session
+cookie).
+
+**`session` (`SessionOptions`)**: `store` (required), `name`, `maxAge`,
+`cookie`, `autoSave`, `genId`, `secret`.
+
+**`console` (`ConsoleAppConfig`)**: `slim`.
+
+**`database` (`DatabaseAppConfig`)**: `default`, `connections`,
+`managerOptions`.
+
+**`socket` (`SocketConfig`)**
+
+- `adapter: "socketio"` (aliases `"socket-io"`, `"socket.io"`): `config` or flat
+  fields `path`, `allowCORS`, `cors` (`origin`, `methods`, `credentials`),
+  `pingTimeout`, `pingInterval`, `transports`, `allowPolling`, `pollingTimeout`,
+  `debug`, `logger`.
+- `adapter: "websocket"`: `config` or flat fields `path`, `pingTimeout`,
+  `pingInterval`, `debug`, `logger`.
+
+**`upload` (object form `UploadAppConfig`)**
+
+| Field                        | Description                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `basePath`                   | Route prefix; default `/ui-view-upload`                                            |
+| `localDir`                   | Local disk root; default `./uploads` (ignored when `storage` is set)               |
+| `publicFileBasePath`         | Public download path prefix; default `${basePath}/file`                            |
+| `storage`                    | Custom cloud storage adapter                                                       |
+| `requireAuth`                | Require authentication; default true                                               |
+| `authenticate`               | Authentication hook                                                                |
+| `authorizeUpload`            | Authorization hook                                                                 |
+| `maxFileSize`                | Max file size                                                                      |
+| `maxPartSize`                | Max part size                                                                      |
+| `allowedMimeTypes`           | Allowed MIME types                                                                 |
+| `pathPrefix`                 | Storage path prefix                                                                |
+| `verifyContentAfterComplete` | Verify content after completion                                                    |
+| `sessionTtlMs`               | Upload session TTL (ms)                                                            |
+| `onEvent`                    | Upload event callback                                                              |
+| `virusScan`                  | `false` or `{ enable?, required?, host?, port?, timeout?, scanner? }`; default off |
 
 ---
 

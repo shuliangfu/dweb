@@ -1246,13 +1246,14 @@ export default function Users(
 
 ### Special files reference
 
-| File             | Description      | Required | Role                                                  |
-| ---------------- | ---------------- | -------- | ----------------------------------------------------- |
-| `_app.tsx`       | App root         | ✅       | Defines HTML structure; all pages are wrapped in this |
-| `_layout.tsx`    | Layout           | ❌       | Global layout for all routes                          |
-| `_404.tsx`       | 404 page         | ❌       | Shown when no route matches                           |
-| `_error.tsx`     | Error page       | ❌       | Shown when an error occurs                            |
-| `_middleware.ts` | Route middleware | ❌       | Route-level middleware; runs before route matching    |
+| File             | Description      | Required | Role                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_app.tsx`       | App root         | ✅       | Defines HTML structure; all pages are wrapped in this                                                                                                                                                                                                                                                                                                                           |
+| `_layout.tsx`    | Layout           | ❌       | Layout. The `routes` root and any nested directory may contain one, including dynamic directories `[id]`, `[...slug]`, and `[[id]]`. Layouts are collected from the matched route file's directory upward and wrap the page from the outside in, with no depth limit. A static sibling does not use a neighboring dynamic directory's layout                                    |
+| `_404.tsx`       | 404 page         | ❌       | Shown when no route matches                                                                                                                                                                                                                                                                                                                                                     |
+| `_error.tsx`     | Error page       | ❌       | Shown when an error occurs                                                                                                                                                                                                                                                                                                                                                      |
+| `_middleware.ts` | Route middleware | ❌       | Route middleware; runs before route matching. The `routes` root and any nested directory may contain one, including dynamic directories `[id]`, `[...slug]`, and `[[id]]`. Middleware is collected from the matched route file's directory upward and runs from the outside in, with no depth limit. A static sibling does not run a neighboring dynamic directory's middleware |
+| `_loading.tsx`   | CSR loading      | ❌       | Replaces the fullscreen `#dweb-loading-overlay`. Any directory under `routes`, at any depth, may contain a `_loading.tsx` (e.g. `routes/a/b/c/_loading.tsx`); lookup walks up from the current route directory, the nearest file wins, with no depth limit, falling back to root `routes/_loading.tsx`. Only takes effect with `render.loading: true` (off by default)          |
 
 **File rules**:
 
@@ -1984,24 +1985,25 @@ manual reload.
 
 ### Type exports
 
-| Type                | Description                                                        |
-| ------------------- | ------------------------------------------------------------------ |
-| `AppConfig`         | App config interface                                               |
-| `AppKind`           | App kind union ("web" \| "api" \| "console")                       |
-| `IApp`              | App interface                                                      |
-| `AppPlugin`         | Plugin type                                                        |
-| `AppMiddleware`     | Middleware type                                                    |
-| `AppStage`          | Lifecycle stage                                                    |
-| `Context`           | Route middleware context (HttpContext alias)                       |
-| `Next`              | Middleware next type                                               |
-| `SocketConfig`      | Real-time config (socketio \| websocket)                           |
-| `ConsoleContext`    | Console route context (args, options, app, log, signal, cwd)       |
-| `ConsoleMiddleware` | Global console middleware type                                     |
-| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)     |
-| `LoadContext`       | Page/SSR data loader context (load(ctx))                           |
-| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)         |
-| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status) |
-| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                    |
+| Type                | Description                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `AppConfig`         | App config interface                                                                   |
+| `AppKind`           | App kind union ("web" \| "api" \| "console")                                           |
+| `IApp`              | App interface                                                                          |
+| `AppPlugin`         | Plugin type                                                                            |
+| `AppMiddleware`     | Middleware type                                                                        |
+| `AppStage`          | Lifecycle stage                                                                        |
+| `Context`           | Route middleware context (HttpContext alias)                                           |
+| `Next`              | Middleware next type                                                                   |
+| `SocketConfig`      | Real-time config (socketio \| websocket)                                               |
+| `ConsoleContext`    | Console route context (args, options, app, log, signal, cwd)                           |
+| `ConsoleMiddleware` | Global console middleware type                                                         |
+| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                         |
+| `LoadContext`       | Page/SSR data loader context (load(ctx))                                               |
+| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it |
+| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                             |
+| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                     |
+| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                        |
 
 ---
 

@@ -20,7 +20,7 @@
 | `pluginManagerOptions`       | PluginManagerOptions          | 插件管理器选项（autoActivate、continueOnError、enableHotReload 等）                                                                                                                                                                                                                                                                                                                       |
 | `server`                     | ServerOptions                 | 服务器配置                                                                                                                                                                                                                                                                                                                                                                                |
 | `router`                     | RouterOptions                 | 路由配置                                                                                                                                                                                                                                                                                                                                                                                  |
-| `render`                     | object                        | 渲染配置（`engine`、`mode`、`debug` 等；详见下文渲染相关小节与 [View 视图模板引擎](#view-视图模板引擎)）                                                                                                                                                                                                                                                                                  |
+| `render`                     | object                        | 渲染配置（`engine`、`mode`、`debug`、`loadCache`、`ssr`、`ssg`、`hydration`、`transition`、`loading`；`loading` 控制 CSR 全屏加载遮罩 `#dweb-loading-overlay`，默认关闭。详见下文渲染相关小节与 [View 视图模板引擎](#view-视图模板引擎)）                                                                                                                                                 |
 | `build`                      | BuildAppConfig                | 构建配置                                                                                                                                                                                                                                                                                                                                                                                  |
 | `logger`                     | LoggerConfig                  | 日志配置                                                                                                                                                                                                                                                                                                                                                                                  |
 | `securityHeaders`            | boolean \| object             | 安全响应头；**非 dev 默认开**；`false` 逃生；`true`/对象启用；CSP 仍须显式（见 [PRODUCTION_CHECKLIST](./PRODUCTION_CHECKLIST.md)）                                                                                                                                                                                                                                                        |
@@ -156,6 +156,8 @@ const config: AppConfig = {
     /** SSR 配置（mode 为 ssr 时生效）。hydrate：是否启用客户端激活，默认 true。 */
     ssr: {
       hydrate: true,
+      /** 流式 SSR，默认 false；仅 engine: "view" 生效。 */
+      // stream: false,
     },
     /** SSG 配置（mode 为 ssg 时生效） */
     ssg: {
@@ -164,13 +166,25 @@ const config: AppConfig = {
       dynamicRoutes: { "/user/[id]": ["1", "2", "3"] },
       /** 预渲染 HTML 是否启用客户端激活，默认 true。 */
       hydrate: true,
+      /** 启动时预读 HTML 到内存。true 用默认阈值；或 { maxPages, maxSizeMb }（默认约 200 页、10 MB）。 */
+      // preloadHtml: true,
     },
     /**
      * 仅 View：整页水合错位策略（Hybrid/SSR）。
      * 未设置 = 清空再 mount（与今日默认一致）。React/Preact 不支持 / 忽略。
      * continue | assert → view hydrate；remount → 清空再 mount。
      */
+    /** 客户端路由切页共用效果；页面可 export const transition 覆盖。见「客户端页面切换效果」。 */
+    // transition: "push",
+    // transition: { type: "circular-reveal", durationMs: 420, origin: "50% 50%" },
     // hydration: { mismatchMode: "continue" },
+    /** 页面 load() 结果短期内存缓存，默认关闭；true 或 { ttlMs }（默认 1s）。仅适合匿名只读页。 */
+    // loadCache: false,
+    /** CSR 全屏加载遮罩 #dweb-loading-overlay，默认关闭；true 才显示，开启后 _loading.tsx 才生效。见「CSR 加载状态」。 */
+    // loading: true,
+    /** CSR 路由页面模块预加载，默认关闭；true 开启并预加载其余全部页面。写成对象时 routes 必须写；没写的 depth、exclude、concurrency 都不限制。见「CSR 页面预加载」。 */
+    // preload: true,
+    // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
   },
 
   // ========== 构建配置 ==========
@@ -226,6 +240,12 @@ const config: AppConfig = {
       silent: false,
       logLevel: "info",
     },
+    /** 开发态缓存调优，不设置则用框架默认值。 */
+    // devCache: {
+    //   maxCssRouteCacheSize: 500, // CSS 路由模块缓存最大条目数（默认 500）
+    //   maxVersionMapSize: 2000, // 模块版本 map 最大条目数（默认 2000）
+    //   evictionBatchInterval: 50, // 模块版本 map 淘汰触发间隔（默认 50）
+    // },
   },
 
   // ========== 日志配置 ==========
@@ -339,6 +359,20 @@ const config: AppConfig = {
   // },
   // csrf: false, // 纯 API 或不需要 Cookie 时关闭
 
+  // ========== 安全与观测（可选；默认值见「一、AppConfig 结构概览」与下文「嵌套配置字段一览」） ==========
+  // securityHeaders: false, // 非 dev 默认开低破坏安全头；false 显式关闭
+  // securityHeaders: { contentSecurityPolicy: "default-src 'self'" },
+  // cors: { origin: ["https://app.example.com"], credentials: true }, // 默认关；生产用白名单
+  // compression: false, // 非 dev 默认开
+  // rateLimit: { windowMs: 60_000, max: 120 }, // 非 dev 默认开
+  // trustProxy: false, // 默认 false；仅在会剥离伪造转发头的反向代理后开启
+  // allowBrotliRequestEncoding: false, // 默认 false，入站 Content-Encoding: br 返回 415
+  // metrics: true, // 默认关；Prometheus 风格 /metrics
+  // upload: { localDir: "./uploads", requireAuth: true }, // 默认不挂载
+  // onRequestEnd: ({ path, method, status, durationMs }) => {},
+  // onSSREnd: ({ path, mode, engine, durationMs, ok }) => {},
+  // console: { slim: true }, // 仅 kind: "console"；冷启动精简
+
   // ========== 插件列表 ==========
   // 插件只需实现 name、version，可选实现事件钩子（onInit、onRequest、onResponse 等）
   // 框架通过 PluginManager 管理 install/activate 生命周期，插件无需实现这些方法
@@ -442,6 +476,137 @@ hydrate 时链接使用整页跳转而非客户端路由。
 
 ---
 
+### CSR 加载状态（`render.loading`、`_loading`）
+
+全屏加载遮罩 `#dweb-loading-overlay` 由 `render.loading`
+控制，**默认关闭**（未设置即为关闭）。
+
+- `render.loading` 未设置或为 `false`：CSR 首屏 HTML 不输出
+  `#dweb-loading-overlay` 和对应的 loading 样式，客户端切页也不创建这个遮罩；
+  `routes/_loading.tsx` 和各级目录下的 `_loading.tsx` 都不生效。
+- `render.loading: true`：CSR 首屏和客户端切页显示
+  `#dweb-loading-overlay`，默认居中显示转圈。页面切换动画期间仍按现有逻辑不显示
+  loading。
+
+```ts
+render: {
+  mode: "csr",
+  loading: true,
+},
+```
+
+`#app` 里不再放 `.dweb-loading` 占位。
+
+开启后，可以用 `_loading` 覆盖这个遮罩的内容：
+
+- `routes/_loading.tsx`：根级自定义加载
+- 目录级 `_loading.tsx`：`routes` 下任意多层目录都可以放 `_loading.tsx`，例如
+  `routes/a/b/c/_loading.tsx`。查找时从当前路由所在目录开始逐级向上直到
+  `routes/`，就近的文件生效，层数不设上限。
+
+也支持 `.jsx`、`.ts`、`.js`。没有 `_loading` 时使用框架默认转圈。
+
+### CSR 页面预加载（`render.preload`）
+
+客户端路由页面模块预加载由 `render.preload`
+控制，**默认关闭**（未设置即为关闭）。
+
+- `render.preload` 未设置或为 `false`：与现在完全一样，不发预加载请求。
+- `render.preload: true`：等**当前首屏页面打开完成**之后，再并发预加载其他所有可客户端加载的路由页面模块（`ROUTE_LOADERS`
+  / 路由 chunk）。不会请求 `/__data`，也不会预渲染或替换当前页
+  DOM。动态路由在没有具体参数时仍预加载其路由模块。跳过当前页与
+  API；预加载失败不影响当前页面。全量行为包含 `_404` / `_500`（若存在）。
+- `render.preload: { ... }`：写成对象时，`routes` 必须写。没有 `routes`
+  的对象不开启预加载。没写的 `depth`、`exclude`、`concurrency`
+  都不限制。可用字段：
+  - `depth`：可选。不写则不限制层级。按路由表路径的段数限制层级。`/` 为
+    0，`/about` 为 1，`/docs/a` 为 2，`/a/b/c` 为 3。`depth: 1` 只保留段数 ≤ 1
+    的路由（含首页）。
+  - `routes`：对象形式必填。要预加载的路径列表。元素可以是精确路径、段通配符或正则。匹配针对**路由表里的
+    path**（如 `/user/[id]`），不是某次请求的具体参数。
+  - `exclude`：可选。不写则不排除。排除列表，写法与 `routes` 相同（路径 / 通配符
+    / 正则），最后从结果中去掉。
+  - `concurrency`：同时预加载的模块数上限。不写则不限制。
+
+通配符 `*` 只匹配**一个**路径段：
+
+- `/` 只表示首页；`/*` 表示**全部**路由（与 `/` 不同）。
+- `/docs/*` 匹配 `/docs/a`，不匹配 `/docs`，也不匹配 `/docs/a/b`。
+- `/docs/*/index` 匹配 `/docs/a/index`；`/docs/*/*` 匹配 `/docs/a/b`。
+
+`depth` 与 `routes` 同时写时取交集；不写 `depth` 时只按 `routes`（以及写了的
+`exclude`）筛选。使用了 `depth` / `routes` / `exclude` 这类路径筛选时，`_404` /
+`_500` **不会**自动加入，除非 `routes` 明确包含它们（如 `"/_404"` 或
+`"_404"`）。
+
+首屏以应用打开后的当前页为准（不一定是 `/`）；当前页始终跳过。
+
+```ts
+render: {
+  mode: "csr",
+  // preload: true,
+  preload: {
+    depth: 1,
+    routes: ["/", "/about", "/docs/*", /^\/help/],
+    exclude: ["/admin", "/admin/*"],
+    concurrency: 6,
+  },
+},
+```
+
+### 客户端页面切换效果（transition）
+
+客户端路由切页（CSR、Hybrid，以及 SSR/SSG **水合后若走客户端路由**）可用
+`render.transition` 配置共用切换效果；**整页刷新不播放动画**。
+
+- **共用设置**：`render.transition`
+  - 字符串：效果名，如 `"push"`
+  - 对象：`{ type, durationMs?, easing?, origin? }`（`name` 为 `type`
+    别名；`origin` 用于 wipe / circular-reveal）
+- **页面覆盖**：在页面模块覆盖共用设置。可以直接写效果名或对象，也可以导出方法：
+
+```ts
+export const transition = "fade-shift";
+
+export const transition = async function (ctx: PageContext) {
+  return "push";
+};
+```
+
+方法可以是同步或异步，返回效果名、配置对象，或不返回。不返回时按没有页面覆盖处理。`ctx`
+类型是 `PageContext`，与 `LoadContext` 相同。客户端切页时能用到当前页的
+`url`、`pathname`、`path`、`search`、`params`、`query`、`cookies`、`req`。`app`、`container`、`session`、`res`
+属于服务端，浏览器里的这次调用没有这些字段。
+
+- **示例**：`examples/view-csr/basic` 的 `/transitions` 目录可逐个试效果
+
+**内置效果名**（`none` 表示关闭动画）：
+
+| 效果名                     | 说明                                                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`                     | 无动画                                                                                                                                                                                  |
+| `push`                     | 右进左出（下级页）                                                                                                                                                                      |
+| `pop`                      | 左进右出（返回）                                                                                                                                                                        |
+| `slide-up`                 | 自底部滑入                                                                                                                                                                              |
+| `slide-down` / `slide-top` | 自顶部滑入（二者同类）                                                                                                                                                                  |
+| `fade`                     | 淡入淡出                                                                                                                                                                                |
+| `fade-shift`               | 淡入淡出 + 轻微位移                                                                                                                                                                     |
+| `zoom-in`                  | 中心放大进入                                                                                                                                                                            |
+| `zoom-out` / `scale-down`  | 缩小淡出（二者同类）                                                                                                                                                                    |
+| `parallax`                 | 前后层不同速度滑动                                                                                                                                                                      |
+| `flip`                     | 3D 翻转                                                                                                                                                                                 |
+| `page-curl`                | 书本翻页**近似**（非真实纸张物理）                                                                                                                                                      |
+| `fold`                     | 纵向折叠展开                                                                                                                                                                            |
+| `circular-reveal`          | 圆形遮罩扩散（可用 `origin`）                                                                                                                                                           |
+| `wipe`                     | 方向擦除（可用 `origin`）                                                                                                                                                               |
+| `spring`                   | 弹簧曲线缩放                                                                                                                                                                            |
+| `shared-element` / `hero`  | 共享元素：为带 `data-dweb-shared="id"` 的节点设置同名 `view-transition-name`，在支持 View Transitions API 的浏览器中做元素级过渡；无匹配元素或不支持时退化为整页淡入淡出。`hero` 为别名 |
+| `container-transform`      | 容器扩张**近似**（缩放 + 圆角）；非完整 Material 容器变换                                                                                                                               |
+
+手势跟手驱动切页**尚未实现**（需触摸进度与 history 联动）。
+
+---
+
 ### View 视图模板引擎
 
 **View** 是框架自有的视图层，基于 `@dreamer/view` 并与 `@dreamer/render`
@@ -469,6 +634,105 @@ View；见上文「SSR/SSG 客户端激活」）控制 Hybrid/SSR 首屏清空�
 `config.session`（`@dreamer/session`）搭配使用。配置 `session` 后，在
 `load()`、API 处理器和中间件中均可使用 `ctx.session`。详见
 [会话（Session）配置说明](#会话session配置说明)。
+
+---
+
+### 嵌套配置字段一览
+
+以下列出 `AppConfig`
+引用的配置类型中的嵌套字段，便于查阅全部可用配置。默认值与行为以对应库为准。
+
+**`render`**
+
+| 字段                            | 类型                                                        | 说明                                                                                                                                                 |
+| ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render.debug`                  | boolean                                                     | 渲染调试日志，开发模式默认 true                                                                                                                      |
+| `render.engine`                 | `"react" \| "preact" \| "view"`                             | 模板引擎                                                                                                                                             |
+| `render.mode`                   | `"ssr" \| "csr" \| "ssg" \| "hybrid"`                       | 渲染模式                                                                                                                                             |
+| `render.loadCache`              | boolean \| `{ ttlMs?: number }`                             | 页面 `load()` 结果短期内存缓存，默认关闭                                                                                                             |
+| `render.ssr.hydrate`            | boolean                                                     | SSR 客户端激活，默认 true                                                                                                                            |
+| `render.ssr.stream`             | boolean                                                     | 流式 SSR，默认 false，仅 `engine: "view"`                                                                                                            |
+| `render.ssg.outputDir`          | string                                                      | 预渲染 HTML 输出目录                                                                                                                                 |
+| `render.ssg.routes`             | string[]                                                    | 要预渲染的路径                                                                                                                                       |
+| `render.ssg.dynamicRoutes`      | Record<string, string[]>                                    | 动态路由按参数展开                                                                                                                                   |
+| `render.ssg.hydrate`            | boolean                                                     | SSG 客户端激活，默认 true                                                                                                                            |
+| `render.ssg.preloadHtml`        | boolean \| `{ maxPages?: number; maxSizeMb?: number }`      | 启动时预读 HTML 到内存                                                                                                                               |
+| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                       | 仅 View 的整页水合错位策略                                                                                                                           |
+| `render.transition`             | 效果名 \| `{ type?, name?, durationMs?, easing?, origin? }` | 客户端切页共用效果                                                                                                                                   |
+| `render.loading`                | boolean                                                     | CSR 全屏加载遮罩 `#dweb-loading-overlay`，**默认关闭**；只有 `true` 才显示，关闭时 `_loading` 不生效                                                 |
+| `render.preload`                | boolean \| `{ routes, depth?, exclude?, concurrency? }`     | CSR 路由页面模块预加载，**默认关闭**；`true` 开启并预加载其余全部页面；写成对象时 `routes` 必须写，没写的 `depth`、`exclude`、`concurrency` 都不限制 |
+
+**`server`（`ServerOptions`）**：`mode`、`port`、`host`、`onListen`、`onError`、`logger`、`debug`、`shutdownTimeout`、`lang`、`dev`（`hmr`：`enabled`、`path`、`clientScript`；`watch`：`paths`、`ignore`、`options.recursive`；`lang`；`builder`）。
+
+**`router`（`RouterOptions`）**：`routesDir`、`apiMode`、`redirects`、`middlewares`、`skipAppValidation`、`apiOnly`、`debug`、`lang`。
+
+**`pluginManagerOptions`（`PluginManagerOptions`）**：`autoActivate`、`continueOnError`、`enableHotReload`、`hotReloadInterval`、`resourceLimits`。
+
+**`build`（`BuildAppConfig`）**
+
+- `build.server`：`entry`、`output`、`target`、`compile`（`minify`、`legalComments`、`sourcemap`、`platform`、`standalone`）、`external`、`externalNpm`、`useNativeCompile`、`excludePaths`、`debug`、`logger`、`lang`。
+- `build.client`：`entry`、`entries`、`output`、`engine`、`serverSideRouteBundle`、`bundle`（`minify`、`legalComments`、`sourcemap`、`splitting`、`format`、`external`、`alias`、`chunkNames`
+  等）、`html`（`template`、`title`）、`plugins`、`sourcemap`、`cssImport`、`debug`、`logger`、`lang`。
+- `build.assets`：`css`（`extract`、`minify`、`autoprefix`）、`images`（`compress`、`format`、`hash`、`quality`）、`publicDir`、`assetsDir`、`exclude`。
+- `build.build`：`mode`、`clean`、`cache`、`incremental`、`watch`、`onProgress`、`silent`、`slowBuildThreshold`、`validateConfig`、`logLevel`、`reportHTML`、`skipOutputLog`。
+- `build.devCache`：`maxCssRouteCacheSize`（默认
+  500）、`maxVersionMapSize`（默认 2000）、`evictionBatchInterval`（默认 50）。
+- `build.validateConfig`、`build.lang`。
+
+**`logger`（`LoggerConfig`）**：`level`、`format`、`output`（`console`、`file`）、`color`、`showTime`、`showLevel`、`tags`、`context`、`filter`、`sampling`、`maxMessageLength`。
+
+**`securityHeaders`（对象形式
+`SecurityHeadersConfig`）**：`enabled`、`contentSecurityPolicy`、`frameOptions`（`"DENY" \| "SAMEORIGIN" \| false`）、`referrerPolicy`、`permissionsPolicy`、`headers`（额外响应头，可覆盖默认同名安全头）。
+
+**`cors`（对象形式
+`CorsOptions`）**：`origin`、`methods`、`allowedHeaders`、`exposedHeaders`、`credentials`、`maxAge`。
+
+**`csrf`（对象形式
+`CsrfOptions`）**：`cookieName`、`headerName`、`fieldName`、`cookieOptions`、`tokenGenerator`、`shouldSkip`、`shouldVerify`、`errorMessage`。
+
+**`compression`（对象形式
+`CompressionOptions`）**：`level`、`threshold`、`filter`、`enableBrotli`。
+
+**`rateLimit`（对象形式）**：`windowMs`、`max`、`skipSuccessfulRequests`、`skipFailedRequests`、`trustProxy`、`keyGenerator`、`skip`、`message`、`statusCode`。
+
+**`metrics`（对象形式
+`MetricsOptions`）**：`enabled`、`endpoint`、`includePercentiles`、`maxSamples`、`extractLabels`。
+
+**`cookie`（`CookieAppConfig`）**：`secret`（session Cookie 的 HMAC 签名密钥）。
+
+**`session`（`SessionOptions`）**：`store`（必填）、`name`、`maxAge`、`cookie`、`autoSave`、`genId`、`secret`。
+
+**`console`（`ConsoleAppConfig`）**：`slim`。
+
+**`database`（`DatabaseAppConfig`）**：`default`、`connections`、`managerOptions`。
+
+**`socket`（`SocketConfig`）**
+
+- `adapter: "socketio"`（别名 `"socket-io"`、`"socket.io"`）：`config`
+  或扁平字段
+  `path`、`allowCORS`、`cors`（`origin`、`methods`、`credentials`）、`pingTimeout`、`pingInterval`、`transports`、`allowPolling`、`pollingTimeout`、`debug`、`logger`。
+- `adapter: "websocket"`：`config` 或扁平字段
+  `path`、`pingTimeout`、`pingInterval`、`debug`、`logger`。
+
+**`upload`（对象形式 `UploadAppConfig`）**
+
+| 字段                         | 说明                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `basePath`                   | 路由前缀，默认 `/ui-view-upload`                                              |
+| `localDir`                   | 本地磁盘根目录，默认 `./uploads`（传入 `storage` 时忽略）                     |
+| `publicFileBasePath`         | 公开下载路径前缀，默认 `${basePath}/file`                                     |
+| `storage`                    | 自定义云存储适配器                                                            |
+| `requireAuth`                | 是否要求鉴权，默认 true                                                       |
+| `authenticate`               | 鉴权钩子                                                                      |
+| `authorizeUpload`            | 授权钩子                                                                      |
+| `maxFileSize`                | 单文件大小上限                                                                |
+| `maxPartSize`                | 单个分片大小上限                                                              |
+| `allowedMimeTypes`           | 允许的 MIME 类型                                                              |
+| `pathPrefix`                 | 存储路径前缀                                                                  |
+| `verifyContentAfterComplete` | 完成后校验内容                                                                |
+| `sessionTtlMs`               | 上传会话有效期（毫秒）                                                        |
+| `onEvent`                    | 上传事件回调                                                                  |
+| `virusScan`                  | `false` 或 `{ enable?, required?, host?, port?, timeout?, scanner? }`；默认关 |
 
 ---
 
