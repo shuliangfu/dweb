@@ -94,7 +94,7 @@ export type { HttpContext as Context } from "@dreamer/server";
  * - **LoadContext**：页面 `load(ctx)`，由 dweb 定义（`res` 在部分场景可选）。
  * - **ApiContext**：文件路由 API，从 `@dreamer/server` 再导出，与 RouterAdapter 注入类型一致。
  */
-export type { ApiContext, LoadContext } from "./types/context.ts";
+export type { ApiContext, LoadContext, PageContext } from "./types/context.ts";
 
 /**
  * 文件路由 SSE：在 `GET` 等 handler 中 `return sse(ctx, push => { … })`，

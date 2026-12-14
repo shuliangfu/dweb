@@ -379,6 +379,30 @@ export interface AppConfig extends Record<string, unknown> {
     hydration?: {
       mismatchMode?: "continue" | "assert" | "remount";
     };
+    /**
+     * Client route page transitions (CSR/Hybrid; also SSR/SSG after hydrate).
+     * Full document reloads are not animated. Pages may export transition to override.
+     */
+    transition?: import("../feature/page-transition.ts").PageTransitionConfig;
+    /**
+     * CSR fullscreen loading overlay \`#dweb-loading-overlay\` (default false).
+     * When false or unset, the overlay and its styles are not emitted on the CSR
+     * first paint, client navigations do not create it, and \`_loading\` files
+     * have no effect. Set true to show it (custom \`_loading\` then applies).
+     */
+    loading?: boolean;
+    /**
+     * CSR route-module preload (default false).
+     * - \`true\`: after the first screen is ready, preload every other page
+     *   module from ROUTE_LOADERS (route chunks only).
+     * - object: \`routes\` is required. Omitted \`depth\`, \`exclude\`, and
+     *   \`concurrency\` do not limit. See {@link import("../feature/csr-route-preload.ts").CsrPreloadOptions}.
+     * Does not request /__data, and does not prerender or replace the current
+     * page DOM. Unset or false keeps today's behavior (no preload requests).
+     */
+    preload?:
+      | boolean
+      | import("../feature/csr-route-preload.ts").CsrPreloadOptions;
   };
   /** 构建配置（entry/output 可选，由框架推断默认值） */
   build?: BuildAppConfig;

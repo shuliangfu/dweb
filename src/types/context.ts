@@ -146,6 +146,11 @@ export type LoadContext = Omit<HttpContext, "cookies" | "url" | "response"> & {
 };
 
 /**
+ * 页面上下文。与 {@link LoadContext} 相同，之后页面相关导出统一使用本类型。
+ */
+export type PageContext = LoadContext;
+
+/**
  * 文件路由 API 处理器参数类型：在 `@dreamer/server` 基础上下文上叠加 dweb 框架对象。
  *
  * - **页面 `load(ctx)`** 使用本文件的 {@link LoadContext}（`res` 在部分场景可选）。
