@@ -213,7 +213,8 @@ describe("init (cmd/init.ts)", () => {
         join(testDir, "src", "config", "main.ts"),
       );
       expect(configTs).toContain('kind: "api"');
-      expect(configTs).not.toContain("render:");
+      // render is listed only as a commented option in API configs
+      expect(configTs).not.toMatch(/^\s*render:/m);
 
       const denoJson = await readTextFile(join(testDir, "deno.json"));
       expect(denoJson).toContain('"dev":');

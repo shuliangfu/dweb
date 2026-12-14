@@ -13,6 +13,10 @@ import {
   getBuildServerExternal,
   getDefaultLanguage,
 } from "../helpers.ts";
+import {
+  extraAvailableConfigBlock,
+  extraConfigFields,
+} from "./config-extra.ts";
 import type { AppKind, InitOptions } from "../types.ts";
 
 /** 服务端 external 多行列表（Bun 引擎时注入） */
@@ -85,13 +89,13 @@ function commentedBuildClientBlock(engine: string): string {
     //     /** ${$tr("init.comments.buildClientBundleFormatDesc")} */
     //     format: "esm",
     //     /** ${$tr("init.comments.buildClientBundleExternalDesc")} */
-    //     // external: [],
+    //     external: [],
     //     /** ${$tr("init.comments.buildClientBundleAliasDesc")} */
-    //     // alias: {
-    //     //   "@dreamer/ui-view": "../src/mod.ts",
-    //     // },
+    //     alias: {
+    //       "@dreamer/ui-view": "../src/mod.ts",
+    //     },
     //     /** ${$tr("init.comments.buildClientBundleChunkNamesDesc")} */
-    //     // chunkNames: "[name]-[hash]",
+    //     chunkNames: "[name]-[hash]",
     //   },
     //   /** ${$tr("init.comments.buildClientHtmlDesc")} */
     //   html: {
@@ -132,7 +136,7 @@ function commentedBuildAssetsBlock(): string {
     //   /** ${$tr("init.comments.buildAssetsAssetsDirDesc")} */
     //   assetsDir: "assets",
     //   /** ${$tr("init.comments.buildAssetsExcludeDesc")} */
-    //   // exclude: ["tailwind.css"],
+    //   exclude: ["tailwind.css"],
     // },`;
 }
 
@@ -225,6 +229,7 @@ const config: AppConfig = {
   router: {
     /** ${$tr("init.comments.routesDirDesc")} */
     routesDir: "${routesDir}",
+${extraConfigFields("router", "    ")}
   },
   /** ${$tr("init.comments.loggerDesc")} */
   logger: {
@@ -241,9 +246,11 @@ const config: AppConfig = {
 ${loggerFileBlock("runtime/logs/app.log")}
       },
     },
+${extraConfigFields("logger", "    ")}
   },
   /** ${$tr("init.comments.consoleSlimDesc")} */
   // console: { slim: true },
+${extraAvailableConfigBlock("console")}
 };
 
 export default config;
@@ -295,6 +302,7 @@ const config: AppConfig = {
         ignore: ["node_modules", ".git", "dist"],
       },
     },
+${extraConfigFields("server", "    ")}
   },
   /** ${$tr("init.comments.routerDesc")} */
   router: {
@@ -302,6 +310,7 @@ const config: AppConfig = {
     routesDir: "${routesDir}",
     /** ${$tr("init.comments.apiModeDesc")} */
     apiMode: "${apiMode}",
+${extraConfigFields("router", "    ")}
   },
   /** ${$tr("init.comments.loggerDesc")} */
   logger: {
@@ -318,6 +327,7 @@ const config: AppConfig = {
 ${loggerFileBlock("runtime/logs/app.log")}
       },
     },
+${extraConfigFields("logger", "    ")}
   },
   /** ${$tr("init.comments.buildDesc")} */
   build: {
@@ -328,6 +338,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
 ${commentedBuildServerOptionalFields()}
     },
 ${commentedBuildBuildBlock()}
+${commentedBuildDevCacheBlock()}
   },
   // ${$tr("init.comments.optInSecurityHint")}
   /** ${$tr("init.comments.corsDesc")} */
@@ -354,6 +365,7 @@ ${commentedBuildBuildBlock()}
   //   max: 120,
   // },
   // ${$tr("init.comments.compressionDefaultHint")}
+${extraAvailableConfigBlock("api")}
 };
 
 export default config;
@@ -397,6 +409,7 @@ const config: AppConfig = {
   //   enableHotReload: false,
   //   /** ${$tr("init.comments.pluginHotReloadIntervalDesc")} */
   //   hotReloadInterval: 1000,
+${extraConfigFields("pluginManager", "  ")}
   // },
 
   // ========== ${$tr("init.comments.sectionServer")} ==========
@@ -433,6 +446,7 @@ const config: AppConfig = {
     // debug: false,
     /** ${$tr("init.comments.serverShutdownTimeoutDesc")} */
     // shutdownTimeout: 10000,
+${extraConfigFields("serverLang", "    ")}
   },
 
   // ========== ${$tr("init.comments.sectionRouter")} ==========
@@ -455,6 +469,7 @@ const config: AppConfig = {
     // ],
     /** ${$tr("init.comments.skipAppValidationDesc")} */
     // skipAppValidation: false,
+${extraConfigFields("routerNoRedirects", "    ")}
   },
 
   // ========== ${$tr("init.comments.sectionRender")} ==========
@@ -474,7 +489,7 @@ const config: AppConfig = {
     //   /** ${$tr("init.comments.ssrHydrateOption")} */
     //   hydrate: true,
     //   /** ${$tr("init.comments.ssrStreamDesc")} */
-    //   // stream: false,
+    //   stream: false,
     // },
     // /** ${$tr("init.comments.ssgHydrate")} */
     // ssg: {
@@ -489,8 +504,16 @@ const config: AppConfig = {
     //   /** ${$tr("init.comments.ssgHydrateOption")} */
     //   hydrate: true,
     //   /** ${$tr("init.comments.ssgPreloadHtmlDesc")} */
-    //   // preloadHtml: true,
+    //   preloadHtml: true,
     // },
+    /** ${$tr("init.comments.renderTransitionDesc")} */
+    // transition: "push",
+    // transition: { type: "fade-shift", durationMs: 320 },
+    /** ${$tr("init.comments.renderLoadingDesc")} */
+    // loading: true,
+    /** ${$tr("init.comments.renderPreloadDesc")} */
+    // preload: true,
+    // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
     /** ${$tr("init.comments.hydrationMismatchDesc")} */
     // hydration: { mismatchMode: "continue" },
   },
@@ -541,6 +564,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
     // },
     /** ${$tr("init.comments.loggerMaxMessageLengthDesc")} */
     // maxMessageLength: 32 * 1024,
+${extraConfigFields("loggerFull", "    ")}
   },
 
   // ========== ${$tr("init.comments.productionSecuritySection")} ==========
@@ -604,10 +628,10 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     },
   //   },
   //   /** ${$tr("init.comments.databaseConnectionsDesc")} */
-  //   // ${$tr("init.comments.databasePostgresHint")}
-  //   // connections: { read: { ... }, mongodb: { ... } },
+  //   ${$tr("init.comments.databasePostgresHint")}
+  //   connections: { read: { ... }, mongodb: { ... } },
   //   /** ${$tr("init.comments.databaseManagerOptionsDesc")} */
-  //   // managerOptions: {},
+  //   managerOptions: {},
   // },
 
   // ========== ${$tr("init.comments.sectionSocket")} ==========
@@ -621,7 +645,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     path: "/socket.io/",
   //     /** ${$tr("init.comments.socketAllowCorsDesc")} */
   //     allowCORS: true,
-  //     // ${$tr("init.comments.socketCorsAllowlistHint")}
+  //     ${$tr("init.comments.socketCorsAllowlistHint")}
   //     /** ${$tr("init.comments.socketCorsDesc")} */
   //     cors: {
   //       /** ${$tr("init.comments.corsOriginDesc")} */
@@ -633,6 +657,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     pingInterval: 25000,
   //     /** ${$tr("init.comments.socketTransportsDesc")} */
   //     transports: ["websocket", "polling"],
+${extraConfigFields("socketPolling", "  //")}
   //     /** ${$tr("init.comments.socketAllowPollingDesc")} */
   //     allowPolling: true,
   //     /** ${$tr("init.comments.socketDebugDesc")} */
@@ -677,6 +702,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //   },
   //   /** ${$tr("init.comments.sessionAutoSaveDesc")} */
   //   autoSave: true,
+${extraConfigFields("session", "  //")}
   // },
 
   // ========== ${$tr("init.comments.sectionPlugins")} ==========
@@ -709,6 +735,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     name: "admin-auth",
   //   },
   // ],
+${extraAvailableConfigBlock("web")}
 };
 
 export default config;
@@ -750,6 +777,7 @@ export default {
   //   enableHotReload: false,
   //   /** ${$tr("init.comments.pluginHotReloadIntervalDesc")} */
   //   hotReloadInterval: 1000,
+${extraConfigFields("pluginManager", "  ")}
   // },
 
   /** ${$tr("init.comments.serverDesc")} */
@@ -785,6 +813,7 @@ export default {
     // debug: false,
     /** ${$tr("init.comments.serverShutdownTimeoutDesc")} */
     // shutdownTimeout: 10000,
+${extraConfigFields("serverLang", "    ")}
   },
 
   /** ${$tr("init.comments.routerDesc")} */
@@ -796,6 +825,7 @@ export default {
     // redirects: [],
     /** ${$tr("init.comments.skipAppValidationDesc")} */
     // skipAppValidation: false,
+${extraConfigFields("routerNoRedirects", "    ")}
   },
 
   /** ${$tr("init.comments.renderDesc")} */
@@ -813,7 +843,7 @@ export default {
     //   /** ${$tr("init.comments.ssrHydrateOption")} */
     //   hydrate: true,
     //   /** ${$tr("init.comments.ssrStreamDesc")} */
-    //   // stream: false,
+    //   stream: false,
     // },
     // /** ${$tr("init.comments.ssgHydrate")} */
     // ssg: {
@@ -828,8 +858,16 @@ export default {
     //   /** ${$tr("init.comments.ssgHydrateOption")} */
     //   hydrate: true,
     //   /** ${$tr("init.comments.ssgPreloadHtmlDesc")} */
-    //   // preloadHtml: true,
+    //   preloadHtml: true,
     // },
+    /** ${$tr("init.comments.renderTransitionDesc")} */
+    // transition: "push",
+    // transition: { type: "fade-shift", durationMs: 320 },
+    /** ${$tr("init.comments.renderLoadingDesc")} */
+    // loading: true,
+    /** ${$tr("init.comments.renderPreloadDesc")} */
+    // preload: true,
+    // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
     /** ${$tr("init.comments.hydrationMismatchDesc")} */
     // hydration: { mismatchMode: "continue" },
   },
@@ -878,6 +916,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
     // },
     /** ${$tr("init.comments.loggerMaxMessageLengthDesc")} */
     // maxMessageLength: 32 * 1024,
+${extraConfigFields("loggerFull", "    ")}
   },
 
   // ${$tr("init.comments.commonProductionSecurityHint")}
@@ -927,9 +966,9 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     },
   //   },
   //   /** ${$tr("init.comments.databaseConnectionsDesc")} */
-  //   // connections: {},
+  //   connections: {},
   //   /** ${$tr("init.comments.databaseManagerOptionsDesc")} */
-  //   // managerOptions: {},
+  //   managerOptions: {},
   // },
   /** ${$tr("init.comments.socketDesc")} */
   // socket: {
@@ -947,6 +986,7 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //     pingInterval: 25000,
   //     /** ${$tr("init.comments.socketTransportsDesc")} */
   //     transports: ["websocket", "polling"],
+${extraConfigFields("socketPollingAndAllow", "  //")}
   //     /** ${$tr("init.comments.socketDebugDesc")} */
   //     debug: false,
   //   },
@@ -972,11 +1012,13 @@ ${loggerFileBlock("runtime/logs/app.log")}
   //   },
   //   /** ${$tr("init.comments.sessionAutoSaveDesc")} */
   //   autoSave: true,
+${extraConfigFields("session", "  //")}
   // },
   /** ${$tr("init.comments.pluginsDesc")} */
   // plugins: [],
   /** ${$tr("init.comments.middlewaresDesc")} */
   // middlewares: [],
+${extraAvailableConfigBlock("common")}
 };
 `;
 }

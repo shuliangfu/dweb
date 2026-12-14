@@ -10,6 +10,10 @@ import {
   getFullCommonConfigMainTs,
   getFullSingleAppConfigMainTs,
 } from "./config-full.ts";
+import {
+  extraAvailableConfigBlock,
+  extraConfigFields,
+} from "./config-extra.ts";
 
 /**
  * 应用配置 main.ts（框架自动加载并合并，多应用时 common/config 先加载，本应用配置可覆盖）
@@ -60,6 +64,7 @@ export default {
   router: {
     /** ${$tr("init.comments.routesDirDesc")} */
     routesDir: "${routesDir}",
+${extraConfigFields("router", "    ")}
   },
   /** ${$tr("init.comments.loggerDesc")} */
   logger: {
@@ -85,7 +90,9 @@ export default {
         maxFiles: 5,
       },
     },
+${extraConfigFields("logger", "    ")}
   },
+${extraAvailableConfigBlock("multiConsole")}
 } satisfies AppConfig;
 `;
     }
@@ -112,6 +119,7 @@ export default {
     routesDir: "${routesDir}",
     /** ${$tr("init.comments.apiModeDesc")} */
     apiMode: "${apiMode}",
+${extraConfigFields("router", "    ")}
   },
   /** ${$tr("init.comments.loggerDesc")} */
   logger: {
@@ -137,6 +145,7 @@ export default {
         maxFiles: 5,
       },
     },
+${extraConfigFields("logger", "    ")}
   },
   /** ${$tr("init.comments.buildDesc")} */
   build: {
@@ -175,6 +184,7 @@ export default {
     //   /** ${$tr("init.comments.buildLogLevelDesc")} */
     //   logLevel: "info",
     // },
+${extraConfigFields("buildDevCache", "    ")}
   },
   // Production defaults (non-dev): securityHeaders + rateLimit + compression ON.
   // Escape: securityHeaders: false, rateLimit: false, compression: false
@@ -193,6 +203,7 @@ export default {
   //   windowMs: 60_000,
   //   max: 120,
   // },
+${extraAvailableConfigBlock("multiApi")}
 } satisfies AppConfig;
 `;
     }
@@ -219,6 +230,7 @@ export default {
     routesDir: "${routesDir}",
     /** ${$tr("init.comments.apiModeDesc")} */
     apiMode: "${apiMode}",
+${extraConfigFields("router", "    ")}
   },
   /** ${$tr("init.comments.renderDesc")} */
   // ${$tr("init.comments.renderFullDoc")}
@@ -247,6 +259,7 @@ export default {
     //   /** ${$tr("init.comments.ssgHydrateOption")} */
     //   hydrate: true,
     // },
+${extraConfigFields("renderMultiWeb", "    ")}
   },
   /** ${$tr("init.comments.loggerDesc")} */
   logger: {
@@ -272,6 +285,7 @@ export default {
         maxFiles: 5,
       },
     },
+${extraConfigFields("logger", "    ")}
   },
   /** ${$tr("init.comments.buildDesc")} */
   build: {
@@ -347,7 +361,9 @@ export default {
     //   /** ${$tr("init.comments.buildLogLevelDesc")} */
     //   logLevel: "info",
     // },
+${extraConfigFields("buildDevCache", "    ")}
   },
+${extraAvailableConfigBlock("multiWeb")}
 } satisfies AppConfig;
 `;
   }
@@ -440,6 +456,7 @@ export default {
       $tr("init.comments.frameworkLanguageSuffix")
     } */
   language: "${language}",
+${extraAvailableConfigBlock("commonSingle")}
 };
 `;
   }
