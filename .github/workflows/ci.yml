@@ -17,6 +17,10 @@ on:
 # 便于在官方强制升级前做性能/稳定性验证。参见 GitHub 文档中的 FORCE_JAVASCRIPT_ACTIONS_TO_NODE24。
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Run tests in Chinese: dweb messages follow LANGUAGE > LC_ALL > LANG
+  LANGUAGE: zh_CN.UTF-8
+  LC_ALL: zh_CN.UTF-8
+  LANG: zh_CN.UTF-8
 
 jobs:
   test-linux:
