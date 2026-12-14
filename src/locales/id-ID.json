@@ -558,6 +558,7 @@
       "aboutRoute": "Rute: /about",
       "tailwindEntry": "Entri TailwindCSS v4",
       "tailwindScanPaths": "Path scan konten untuk generasi kelas",
+      "tailwindDarkVariant": "dark: hanya berlaku di bawah kelas .dark",
       "unocssEntry": "Entri UnoCSS / gaya kustom",
       "unocssDesc": "Tulis kelas di komponen; unocssPlugin memindai dan menggabungkan output.",
       "baseReset": "Reset dasar",

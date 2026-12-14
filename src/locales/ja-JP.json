@@ -558,6 +558,7 @@
       "aboutRoute": "ルート: /about",
       "tailwindEntry": "TailwindCSS v4 エントリ",
       "tailwindScanPaths": "クラス生成用のコンテンツスキャンパス",
+      "tailwindDarkVariant": "dark: は .dark クラス配下でのみ有効",
       "unocssEntry": "UnoCSS エントリ / カスタムスタイル",
       "unocssDesc": "コンポーネントでクラスを記述；unocssPlugin がスキャンして出力をマージ",
       "baseReset": "ベースリセット",

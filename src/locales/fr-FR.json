@@ -558,6 +558,7 @@
       "aboutRoute": "Route : /about",
       "tailwindEntry": "Entrée TailwindCSS v4",
       "tailwindScanPaths": "Chemins scan contenu pour génération classes",
+      "tailwindDarkVariant": "dark: ne s'applique que sous la classe .dark",
       "unocssEntry": "Entrée UnoCSS / styles personnalisés",
       "unocssDesc": "Écrire classes dans composants ; unocssPlugin scanne et fusionne la sortie.",
       "baseReset": "Reset de base",

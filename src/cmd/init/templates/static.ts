@@ -364,6 +364,9 @@ export function getTailwindCss(): string {
 
 @import "tailwindcss";
 
+/* ${$tr("init.comments.tailwindDarkVariant")} */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary-600: #0284c7;
   --color-primary-700: #0369a1;

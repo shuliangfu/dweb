@@ -574,6 +574,7 @@
       "aboutRoute": "路由: /about",
       "tailwindEntry": "TailwindCSS v4 入口",
       "tailwindScanPaths": "指定内容扫描路径（生成 class 时使用）",
+      "tailwindDarkVariant": "dark: 只在 .dark 类下生效",
       "unocssEntry": "UnoCSS 入口 / 自定义样式",
       "unocssDesc": "在组件里写 class 即可，unocssPlugin 会扫描并生成工具类，与此处内容合并输出。",
       "baseReset": "基础 reset",

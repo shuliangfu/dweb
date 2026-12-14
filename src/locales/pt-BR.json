@@ -558,6 +558,7 @@
       "aboutRoute": "Rota: /about",
       "tailwindEntry": "Entrada TailwindCSS v4",
       "tailwindScanPaths": "Paths de varredura para geração de classes",
+      "tailwindDarkVariant": "dark: só se aplica sob a classe .dark",
       "unocssEntry": "Entrada UnoCSS / estilos personalizados",
       "unocssDesc": "Escreva classes nos componentes; unocssPlugin escaneia e mescla a saída.",
       "baseReset": "Reset base",

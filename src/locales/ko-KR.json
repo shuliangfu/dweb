@@ -558,6 +558,7 @@
       "aboutRoute": "경로: /about",
       "tailwindEntry": "TailwindCSS v4 진입점",
       "tailwindScanPaths": "클래스 생성용 콘텐츠 스캔 경로",
+      "tailwindDarkVariant": "dark: 는 .dark 클래스 아래에서만 적용",
       "unocssEntry": "UnoCSS 진입점 / 맞춤 스타일",
       "unocssDesc": "컴포넌트에 클래스 작성; unocssPlugin이 스캔 후 출력 병합",
       "baseReset": "기본 리셋",
