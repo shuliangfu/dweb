@@ -62,6 +62,14 @@ export default function Layout({ children, data }: LayoutProps) {
               </li>
               <li>
                 <a
+                  href="/transitions"
+                  class="text-gray-600 hover:text-primary-600 transition-colors"
+                >
+                  切换效果
+                </a>
+              </li>
+              <li>
+                <a
                   href="/user/1"
                   class="text-gray-600 hover:text-primary-600 transition-colors"
                 >

@@ -33,6 +33,8 @@ const config: AppConfig = {
   render: {
     engine: "view",
     mode: "csr",
+    // Shared client route transition; pages may export const transition to override.
+    transition: "wipe",
   },
 
   // 路由配置
