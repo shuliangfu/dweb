@@ -2146,61 +2146,84 @@ not locks.
 
 ## 📋 Changelog
 
-### [Unreleased]
+### [3.14.0] - 2026-12-14
 
-### [3.13.1] - 2026-12-13
+### Added
 
-### [3.13.0] - 2026-12-04
+- **Client page transition `transition`**: `render.transition` sets the shared
+  effect, and a page may override it with `export const transition`. The page
+  export can be an effect name, an options object, or a sync or async
+  `async function (ctx: PageContext)`. The function may return an effect name or
+  options; returning nothing leaves the shared setting in place.
+- **`PageContext`**: the same type as `LoadContext`, exported from
+  `@dreamer/dweb`.
+- **CSR `_loading`**: `routes/_loading.tsx` and a `_loading.tsx` in any
+  directory under `routes` at any depth (e.g. `routes/a/b/c/_loading.tsx`;
+  looked up upward, nearest wins, no depth limit) replace the fullscreen
+  `#dweb-loading-overlay`. The nearest directory file wins.
+- **CSR loading switch `render.loading`**: controls the fullscreen
+  `#dweb-loading-overlay` and is off by default. When off, the first paint does
+  not emit the overlay or its loading styles, client navigations do not create
+  it, and `_loading` has no effect. Set `true` to show the overlay and make
+  `_loading` take effect.
+- **CSR page preload `render.preload`**: off by default. Supports
+  `boolean | { routes, depth?, exclude?, concurrency? }`. `true` preloads every
+  other page module after the first screen. When written as an object, `routes`
+  is required. `depth` (`/` = 0), `routes`/`exclude` (paths, one-segment `*`
+  wildcards, RegExp; `/*` = all, `/` = homepage only) filter the set. Omitted
+  `depth`, `exclude`, and `concurrency` do not limit. With path filters,
+  `_404`/`_500` are not auto-included. Does not request `/__data` and does not
+  prerender or replace the current page DOM.
 
-### [3.12.3] - 2026-12-01
+- **Directory `_layout` and `_middleware`**: any directory under `routes`, at
+  any depth, may contain `_layout.tsx` and `_middleware.ts`, including dynamic
+  directories `[id]`, `[...slug]`, and `[[id]]`. They are collected from the
+  matched route file's directory upward and applied from the outside in, with no
+  depth limit. A static sibling does not inherit the layout or middleware of a
+  neighboring dynamic directory. For example, `user/settings.tsx` does not use
+  `user/[id]/_layout.tsx`.
+- **Special files cached at startup**: when the server starts or scans routes,
+  `_layout`, `_middleware`, and `_loading` for every route are indexed in
+  memory. Later requests only read that cache and do not rescan directories.
 
-### [3.12.2] - 2026-11-30
+### Fixed
 
-### [3.12.1] - 2026-11-27
+- **CSR client `/__data`**: the client navigation data request returns route
+  data for CSR.
+- **White flash at the start of a CSR page transition**: the transition overlay
+  background is transparent and the current page background is kept, so a white
+  background no longer shows first.
+- **Fixed bottom navigation disappeared during a page transition**: a transform
+  on `#app` made `position: fixed` navigation position against `#app`. During
+  the transition those fixed elements move to `document.body` and are restored
+  afterwards. The fixed bar in the outgoing clone is hidden so it is not shown
+  twice.
+- **Two identical loadings on refresh**: the `.dweb-loading` placeholder inside
+  `#app` is removed. Only `#dweb-loading-overlay` remains. A custom `_loading`
+  replaces that overlay content.
+- **CSR page background changed before the switch**: a background class that the
+  page writes onto `html` and `body` on click no longer takes effect before
+  navigation. The current page background stays until the next page renders, and
+  those classes are updated in the same render. The transition temporarily
+  paints the leaving page background onto `#app`; after the next page renders,
+  `#app` switches to that page's background immediately, instead of waiting
+  until the animation ends.
+- **Dynamic directory layouts and middleware missed**: `_layout` and
+  `_middleware` inside `[id]`, `[...slug]`, and `[[id]]` directories are
+  resolved from the matched route file. A static sibling no longer picks up the
+  dynamic directory's layout or middleware.
+- **Duplicate comments in the init full config**: the extra leading `//` on
+  commented lines in `config-full.ts` is removed, for example
+  `//   // stream: false` becomes `//   stream: false`.
 
-### [3.12.0] - 2026-11-27
+### Changed
 
-### [3.11.0] - 2026-11-23
+- **Dependencies**: `@dreamer/router` is raised to `^1.2.4`, which resolves
+  dynamic-directory layouts and middleware from the route file. `@dreamer/view`,
+  `@dreamer/plugins`, and other dependencies are updated to their current
+  versions.
 
-- **Security**: Production `session` requires `cookie.secret` (≥32 characters)
-  and HMAC-SHA256-signs the session cookie. Unset production cookie flags
-  default to `secure: true` and `sameSite: "strict"`. CSRF auto-enables when
-  `session` is on (`csrf: false` to opt out). Static files and upload `localDir`
-  use realpath + prefix bounds. Inbound `Content-Encoding: br` is rejected with
-  415 unless `allowBrotliRequestEncoding: true`. Forwarded headers are untrusted
-  unless `trustProxy: true`. `engines` is `node >=22.23.4` and `bun >=1.4.4`.
-  See [SECURITY](./docs/en-US/SECURITY.md).
-
-### [3.8.3] - 2026-11-06
-
-- **Fixed**: Bun prod `dist/server.js` now resolves `@tailwindcss/postcss`
-  (declared on root + examples; matches `dweb init`).
-
-### [3.8.2] - 2026-11-06
-
-- **Deps**: `@dreamer/view@^3.0.4`, `@dreamer/render@^1.5.3` (root + all
-  examples).
-
-### [3.8.1] - 2026-11-06
-
-- **Deps**: `@dreamer/view@^3.0.2`, `@dreamer/render@^1.5.1`.
-- **DEV**: view engine auto-mounts DevTools overlay (`VIEW_DEV` +
-  `mountDevtoolsOverlay`) with zero app code; prod builds omit it.
-
-### [3.8.0] - 2026-11-05
-
-- **Breaking**: production defaults — `securityHeaders` + `rateLimit` **on**
-  outside `dev` (`false` to escape); `cors` stays opt-in.
-- **Added**: `csrf`, optional `upload` (`@dreamer/upload@^2`, `requireAuth`
-  default true), `onSSREnd`, CLI `doctor` / `info` / `version`.
-- **Changed**: temporary skip of Windows+Bun child-process **integration**
-  (`SKIP_WINDOWS_BUN_CHILD_PROCESS`); **CI disables** Windows Bun e2e step;
-  Linux/macOS Bun e2e and other matrix cells unchanged.
-- **Deps**: `@dreamer/view@^3.0.2`, `@dreamer/render@^1.5`,
-  `@dreamer/server@^1.3`, scaffold **preact ^11.1.1** (with render@1.5).
-- **Removed**: deprecated `createWebSocketMiddleware`.
-
-Full history: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
+Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).
 
 ---
