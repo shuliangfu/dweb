@@ -81,6 +81,13 @@ export const SKIP_WINDOWS_BUN_CHILD_PROCESS = IS_BUN &&
   platform() === "windows";
 
 /**
+ * Windows + Bun：浏览器自动化因上游 Bun 限制无法通过，CI 已关闭该组合的 e2e，
+ * 且不安装 Playwright Chromium。单元测试里直接启动 Chromium 的用例同样跳过。
+ */
+export const SKIP_WINDOWS_BUN_BROWSER = IS_BUN &&
+  platform() === "windows";
+
+/**
  * 子进程里执行 `build` 的 argv：
  * - bun: ["run", entry, "--", "--build"]
  *   （`--` 必需：Windows Bun 否则 `--build` 进不了脚本 argv；
