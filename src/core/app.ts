@@ -87,6 +87,7 @@ import {
 } from "./plugin.ts";
 import { initializeServiceContainer } from "./service.ts";
 import { resolveConfigConsoleMiddlewares } from "../feature/console-middleware.ts";
+import { collectLayoutPathsForPathname } from "../feature/nested-special.ts";
 import { importLater } from "../utils/import-later.ts";
 import { perfDump, perfMark } from "../utils/perf-trace.ts";
 
@@ -1352,7 +1353,11 @@ export class App extends EventEmitter implements IApp {
               const AppComponent = await loadModuleByPath(appPath);
               if (AppComponent) layouts.push({ component: AppComponent });
             }
-            const layoutPaths = router.getLayoutPathsForPath(routePath);
+            const layoutPaths = await collectLayoutPathsForPathname(
+              router,
+              ssgRoutesDirPath,
+              routePath,
+            );
             const loadOpts = {
               logger: this.container.has("logger")
                 ? getLogger(this.container)
@@ -1491,6 +1496,11 @@ export class App extends EventEmitter implements IApp {
                 `globalThis.__DWEB_CONTAINER_ID__ = "${containerId}";`,
               );
               bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "ssg";`);
+              bootstrapStatements.push(
+                `globalThis.__DWEB_LOADING__ = ${
+                  config.render?.loading === true
+                };`,
+              );
               // SSG 产物始终按生产紧凑输出（无开发注释／换行）
               const bootstrapScript = web.wrapInlineClientBootstrapScript(
                 bootstrapStatements,

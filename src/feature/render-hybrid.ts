@@ -40,6 +40,7 @@ import {
   resolveRouterRoutesDirPath,
 } from "../utils/path.ts";
 import { loadRouteModule } from "./load-route-module.ts";
+import { collectLayoutPathsForRoute } from "./nested-special.ts";
 import { withRequestCookies } from "./ssr-request-cookie.ts";
 import { tryRenderErrorSpecialPage } from "./error-special.ts";
 import { getRender } from "./render.ts";
@@ -50,6 +51,12 @@ import {
   hasContainerElementInHtml,
   wrapInlineClientBootstrapScript,
 } from "./render-utils.ts";
+import {
+  normalizePageTransition,
+  type PageTransitionConfig,
+} from "./page-transition.ts";
+import { isCsrLoadingEnabled } from "./loading-special.ts";
+import { serializeCsrPreloadConfig } from "./csr-route-preload.ts";
 import {
   appendUpgradePromptBootstrap,
   htmlDocumentCacheControlHeaders,
@@ -161,8 +168,11 @@ export function createRendererHybrid(
       };
       // 并行加载页面、_app 与布局链，避免 Hybrid 首屏出现 page -> app -> layout 的瀑布等待。
       const appPath = router.getSpecialFile("_app");
-      const layoutPaths = router.getLayoutPathsForPath?.(match.route.path) ??
-        [];
+      const layoutPaths = (
+        typeof router.getLayoutPathsForPath === "function"
+          ? router.getLayoutPathsForPath(match.route.path)
+          : collectLayoutPathsForRoute(routesDirPath, match.route)
+      ) ?? [];
       const [pageModule, appModule, ...layoutModulesRaw] = await Promise.all([
         loadRouteModule(match.route.fullPath, loadOpts),
         appPath ? loadRouteModule(appPath, loadOpts) : Promise.resolve(null),
@@ -384,6 +394,26 @@ export function createRendererHybrid(
         `globalThis.__DWEB_CONTAINER_ID__ = "${hybridOptions.containerId}";`,
       );
       bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "hybrid";`);
+      bootstrapStatements.push(
+        `globalThis.__DWEB_LOADING__ = ${isCsrLoadingEnabled(config)};`,
+      );
+      bootstrapStatements.push(
+        `globalThis.__DWEB_PRELOAD__ = ${
+          serializeJsonForInlineScript(serializeCsrPreloadConfig(config))
+        };`,
+      );
+      bootstrapStatements.push(
+        `globalThis.__DWEB_TRANSITION__ = ${
+          serializeJsonForInlineScript(
+            normalizePageTransition(
+              (config.render as
+                | { transition?: PageTransitionConfig }
+                | undefined)
+                ?.transition,
+            ),
+          )
+        };`,
+      );
       if (mismatchMode) {
         bootstrapStatements.push(
           `globalThis.__DWEB_MISMATCH_MODE__ = ${

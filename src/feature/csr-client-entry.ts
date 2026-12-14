@@ -35,6 +35,11 @@ import {
 } from "./csr-client-dep.ts";
 import { resolveUpgradePrompt } from "./upgrade-prompt.ts";
 import {
+  collectRouteLoadingKeysFromComponents,
+  isCsrLoadingEnabled,
+} from "./loading-special.ts";
+import { serializeCsrPreloadConfig } from "./csr-route-preload.ts";
+import {
   getRouteClientManifest,
   type RouteComponentInfo,
 } from "./csr-client-route-manifest.ts";
@@ -236,6 +241,10 @@ export async function ensureClientEntryFile(
   const has500 = await exists(join(routesDirPath, "_500.tsx"));
   const enableUpgradePrompt =
     resolveUpgradePrompt(config, clientDepIsDev) !== null;
+  const routeLoadingKeys = await collectRouteLoadingKeysFromComponents(
+    routesDirPath,
+    components,
+  );
   const clientDepCode = generateClientDepContent(
     engine,
     components,
@@ -248,6 +257,10 @@ export async function ensureClientEntryFile(
     has404,
     has500,
     enableUpgradePrompt,
+    undefined,
+    routeLoadingKeys,
+    isCsrLoadingEnabled(config),
+    serializeCsrPreloadConfig(config),
   );
   await writeTextFile(clientDepPath, clientDepCode);
   const clientEntryCode = generateStaticClientEntry(
@@ -327,6 +340,10 @@ export async function prepareClientBuildEntry(
   const has500 = await exists(join(routesDirPath, "_500.tsx"));
   const enableUpgradePrompt =
     resolveUpgradePrompt(config, clientDepIsDev) !== null;
+  const routeLoadingKeys = await collectRouteLoadingKeysFromComponents(
+    routesDirPath,
+    components,
+  );
   const clientDepCode = generateClientDepContent(
     engine,
     components,
@@ -339,6 +356,10 @@ export async function prepareClientBuildEntry(
     has404,
     has500,
     enableUpgradePrompt,
+    undefined,
+    routeLoadingKeys,
+    isCsrLoadingEnabled(config),
+    serializeCsrPreloadConfig(config),
   );
   await writeTextFile(clientDepPath, clientDepCode);
   // _client.tsx 不存在时生成（确保父目录存在）

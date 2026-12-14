@@ -95,3 +95,57 @@ describe("generated client.dep HMR helper", () => {
     );
   });
 });
+
+describe("generated client.dep /__data mode gates", () => {
+  const components = [{
+    componentPath: "index",
+    fullPath: "/tmp/routes/index.tsx",
+    importName: "Index",
+  }];
+
+  it("CSR/Hybrid 客户端才请求 /__data；生成码含 spaDataMode 门控", () => {
+    const src = generateClientDepContent(
+      "view",
+      components,
+      "/tmp/routes",
+      false,
+      [],
+      "csr",
+    );
+    expect(src).toContain("_spaDataMode");
+    expect(src).toContain('__DWEB_MODE__ === "csr"');
+    expect(src).toContain('__DWEB_MODE__ === "hybrid"');
+    expect(src).toContain("x-dweb-pathname");
+    expect(src.match(/const _spaDataMode = /g)?.length ?? 0)
+      .toBeGreaterThanOrEqual(3);
+  });
+
+  it("CSR renderCurrentRoute 用 pathname 对齐 __DATA__，避免 route 图案误判", () => {
+    const src = generateClientDepContent(
+      "view",
+      components,
+      "/tmp/routes",
+      false,
+      [],
+      "csr",
+    );
+    expect(src).toContain("__dPathRaw");
+    expect(src).toContain('pathname || "/"');
+    expect(src).not.toContain(
+      '(match.route?.path ?? "") === (__d.route ?? "")',
+    );
+  });
+
+  it("hybrid 生成码同样带 spaDataMode（可拉 /__data）", () => {
+    const src = generateClientDepContent(
+      "view",
+      components,
+      "/tmp/routes",
+      false,
+      [],
+      "hybrid",
+    );
+    expect(src).toContain("_spaDataMode");
+    expect(src).toContain("x-dweb-pathname");
+  });
+});

@@ -38,6 +38,11 @@ import {
 import type { AppConfig } from "../types/app.ts";
 import { resolveUpgradePrompt } from "./upgrade-prompt.ts";
 import {
+  collectRouteLoadingKeysFromComponents,
+  isCsrLoadingEnabled,
+} from "./loading-special.ts";
+import { serializeCsrPreloadConfig } from "./csr-route-preload.ts";
+import {
   getDreamerClientCacheDir,
   getInferredBuildOutputDirs,
 } from "../utils/build-dirs.ts";
@@ -325,6 +330,10 @@ export async function buildClientScript(
     const has404 = await exists(join(routesDirPath, "_404.tsx"));
     const has500 = await exists(join(routesDirPath, "_500.tsx"));
     const enableUpgradePrompt = resolveUpgradePrompt(config, !isProd) !== null;
+    const routeLoadingKeys = await collectRouteLoadingKeysFromComponents(
+      routesDirPath,
+      components,
+    );
     const clientDepCode = generateClientDepContent(
       engine,
       components,
@@ -337,6 +346,10 @@ export async function buildClientScript(
       has404,
       has500,
       enableUpgradePrompt,
+      undefined,
+      routeLoadingKeys,
+      isCsrLoadingEnabled(config),
+      serializeCsrPreloadConfig(config),
     );
     if (!skipWritingClientDep) {
       await writeTextFileIfChanged(

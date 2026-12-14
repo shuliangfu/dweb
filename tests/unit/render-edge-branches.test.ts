@@ -208,7 +208,7 @@ describe("routes-mw line 49 — app get() throws while has(app)", () => {
     let ran = false;
     const mockRouter = {
       getMiddlewarePathsForPath: () => ["/routes/_middleware.ts"],
-      loadModule: async () => ({
+      loadModule: () => ({
         default: async (
           ctx: { app?: unknown },
           next: () => Promise<void>,
@@ -512,7 +512,7 @@ export default function Home() {
     };
     container.registerSingleton("config", () => config);
     initializeRender(container, config);
-    const router = {
+    const _router = {
       getSpecialFile: (n: string) => (n === "_app" ? appNoBody : undefined),
       // appNoBody HAS id=app — need app without container
       getLayoutPathsForPath: () => [],
@@ -1247,7 +1247,7 @@ describe("csr-dep path corners", () => {
     expect(reserved).toBeGreaterThan(samePage);
     const earlyReturn = code.indexOf("return;", samePage);
     const emptyRemount = code.indexOf(
-      "_renderNavPage(_navProps, false)",
+      "_renderNavPage(_navProps, false, false)",
       samePage,
     );
     expect(earlyReturn).toBeGreaterThan(samePage);

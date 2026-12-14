@@ -224,10 +224,27 @@ export function generateClientDepContent(
   enableUpgradePrompt: boolean = false,
   /** 升级提示客户端的打包说明符；缺省时按运行中的模块解析，并去掉远程 URL */
   upgradePromptSpecifier?: string,
+  /** route.path -> nearest _loading import key (e.g. admin/_loading) */
+  routeLoadingKeys?: Record<string, string>,
+  /** render.loading === true enables #dweb-loading-overlay on client navigations. Default false. */
+  loadingEnabled: boolean = false,
+  /** render.preload config (boolean or serialized object). Default off. */
+  preloadConfig: boolean | {
+    enabled: boolean;
+    depth?: number;
+    routes?: Array<string | { source: string; flags: string }>;
+    exclude?: Array<string | { source: string; flags: string }>;
+    concurrency?: number;
+  } = false,
 ): string {
   const useNestedLayouts = Boolean(
     routeLayoutKeys && Object.keys(routeLayoutKeys).length > 0,
   );
+  const routeLoadingKeysJson = JSON.stringify(routeLoadingKeys ?? {});
+  const _preloadCfg = typeof preloadConfig === "boolean"
+    ? { enabled: preloadConfig }
+    : (preloadConfig ?? { enabled: false });
+  const preloadConfigJson = JSON.stringify(_preloadCfg);
   const adapterImport = ENGINE_RENDER_ADAPTER[engine] ??
     "@dreamer/render/client/preact";
   const isViewEngine = engine === "view";
@@ -373,6 +390,537 @@ export function clearLayoutCache(): void {
   cachedLayouts = null;
 }`;
 
+  const routeLoadingHelpersCode = `
+/** route.path -> nearest _loading key (directory overrides root) */
+const ROUTE_LOADING_KEYS: Record<string, string> = ${routeLoadingKeysJson};
+let _dwebLoadingUnmount: (() => void) | null = null;
+function _dwebEnsureLoadingStyles(): void {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("dweb-loading-styles")) return;
+  const s = document.createElement("style");
+  s.id = "dweb-loading-styles";
+  s.textContent = "#dweb-loading-overlay{position:fixed;inset:0;z-index:99999;display:flex;justify-content:center;align-items:center;background:transparent;font-family:system-ui,sans-serif;transition:opacity .15s ease-out}#dweb-loading-overlay.dweb-loading-done{opacity:0;pointer-events:none}.dweb-spinner{width:40px;height:40px;border:3px solid #e5e7eb;border-top:3px solid #3b82f6;border-radius:50%;animation:dweb-spin .8s linear infinite}@keyframes dweb-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}";
+  document.head.appendChild(s);
+}
+function _dwebHideRouteLoading(): void {
+  if (_dwebLoadingUnmount) {
+    try { _dwebLoadingUnmount(); } catch { /* ignore */ }
+    _dwebLoadingUnmount = null;
+  }
+}
+let _dwebPtLoadingToken = 0;
+let _dwebPtAnimActive = false;
+function _dwebPtSuppressLoading(): void {
+  _dwebPtLoadingToken++;
+  _dwebPtAnimActive = true;
+  const el = typeof document !== "undefined" ? document.getElementById("dweb-loading-overlay") : null;
+  if (el) el.remove();
+}
+function _dwebPtReleaseLoading(): void {
+  _dwebPtAnimActive = false;
+}
+/** render.loading: shell-injected __DWEB_LOADING__ wins, else the build-time value; default off. */
+const _dwebLoadingEnabledBuilt = ${loadingEnabled ? "true" : "false"};
+function _dwebIsLoadingEnabled(): boolean {
+  const flag = typeof globalThis !== "undefined" ? (globalThis as DwebGlobal).__DWEB_LOADING__ : undefined;
+  return typeof flag === "boolean" ? flag : _dwebLoadingEnabledBuilt;
+}
+/** render.preload: shell-injected __DWEB_PRELOAD__ wins, else the build-time value; default off. */
+const _dwebPreloadConfigBuilt = ${preloadConfigJson} as {
+  enabled: boolean;
+  depth?: number;
+  routes?: Array<string | { source: string; flags: string }>;
+  exclude?: Array<string | { source: string; flags: string }>;
+  concurrency?: number;
+};
+function _dwebGetPreloadConfig(): typeof _dwebPreloadConfigBuilt {
+  const flag = typeof globalThis !== "undefined" ? (globalThis as DwebGlobal).__DWEB_PRELOAD__ : undefined;
+  if (flag === true) return { enabled: true };
+  if (flag === false) return { enabled: false };
+  if (flag && typeof flag === "object" && typeof (flag as { enabled?: unknown }).enabled === "boolean") {
+    return flag as typeof _dwebPreloadConfigBuilt;
+  }
+  return _dwebPreloadConfigBuilt;
+}
+function _dwebIsPreloadEnabled(): boolean {
+  const cfg = _dwebGetPreloadConfig();
+  if (cfg.enabled !== true) return false;
+  const hasRoutes = Array.isArray(cfg.routes) && cfg.routes.length > 0;
+  if (hasRoutes) return true;
+  // Boolean true serializes as { enabled: true } with no extra fields.
+  // An object form must include routes; depth/exclude/concurrency alone do not enable it.
+  if (typeof cfg.depth === "number") return false;
+  if (Array.isArray(cfg.exclude) && cfg.exclude.length > 0) return false;
+  if (typeof cfg.concurrency === "number") return false;
+  return true;
+}
+let _dwebRoutePreloadStarted = false;
+function _dwebNormPreloadPath(path: string | null | undefined): string {
+  if (path == null) return "/";
+  let s = String(path).trim().replace(/\\\\+/g, "/");
+  if (!s) return "/";
+  if (!s.startsWith("/")) s = "/" + s;
+  if (s.length > 1 && s.endsWith("/")) s = s.replace(/\\/+$/, "");
+  return s || "/";
+}
+function _dwebRoutePathDepth(path: string | null | undefined): number {
+  const n = _dwebNormPreloadPath(path);
+  if (n === "/") return 0;
+  return n.split("/").filter((seg) => seg.length > 0).length;
+}
+function _dwebRevivePreloadPattern(pattern: string | { source: string; flags: string } | RegExp): string | RegExp {
+  if (typeof pattern === "string") return pattern;
+  if (pattern instanceof RegExp) return pattern;
+  return new RegExp(pattern.source, pattern.flags ?? "");
+}
+function _dwebMatchPreloadPattern(pattern: string | { source: string; flags: string } | RegExp, routePath: string): boolean {
+  const path = _dwebNormPreloadPath(routePath);
+  const revived = _dwebRevivePreloadPattern(pattern);
+  if (revived instanceof RegExp) return revived.test(path);
+  const pat = _dwebNormPreloadPath(revived);
+  if (pat === "/*") return true;
+  if (!pat.includes("*")) return pat === path;
+  const patSegs = pat === "/" ? [] : pat.split("/").filter((s) => s.length > 0);
+  const pathSegs = path === "/" ? [] : path.split("/").filter((s) => s.length > 0);
+  if (patSegs.length !== pathSegs.length) return false;
+  for (let i = 0; i < patSegs.length; i++) {
+    if (patSegs[i] === "*") continue;
+    if (patSegs[i] !== pathSegs[i]) return false;
+  }
+  return true;
+}
+function _dwebMatchesAnyPreloadPattern(patterns: Array<string | { source: string; flags: string }> | undefined, routePath: string): boolean {
+  if (!patterns || patterns.length === 0) return false;
+  for (const p of patterns) {
+    if (_dwebMatchPreloadPattern(p, routePath)) return true;
+  }
+  return false;
+}
+function _dwebHasPreloadPathFilters(cfg: typeof _dwebPreloadConfigBuilt): boolean {
+  if (typeof cfg.depth === "number") return true;
+  if (Array.isArray(cfg.routes) && cfg.routes.length > 0) return true;
+  if (Array.isArray(cfg.exclude) && cfg.exclude.length > 0) return true;
+  return false;
+}
+function _dwebNormPreloadComponentKey(component: string | null | undefined): string {
+  if (component == null) return "";
+  const s = String(component).trim();
+  if (!s) return "";
+  return s.replace(/\\\\+/g, "/").replace(/^\\.\\//, "").replace(/\\.(tsx?|jsx?)$/i, "").trim();
+}
+function _dwebRouteKeysToPreload(loaderKeys: string[], currentComponent?: string | null): string[] {
+  const skip = new Set<string>();
+  const raw = _dwebNormPreloadComponentKey(currentComponent);
+  if (raw) {
+    skip.add(raw);
+    skip.add(raw.toLowerCase());
+  }
+  const out: string[] = [];
+  for (const key of loaderKeys) {
+    if (!key) continue;
+    if (key.startsWith("api/") || key === "api") continue;
+    if (skip.has(key) || skip.has(key.toLowerCase())) continue;
+    out.push(key);
+  }
+  return out;
+}
+function _dwebSelectPreloadKeys(
+  loaderKeys: string[],
+  routeEntries: Array<{ path: string; component: string }>,
+  currentComponent: string | null | undefined,
+  cfg: typeof _dwebPreloadConfigBuilt,
+): string[] {
+  if (!cfg.enabled) return [];
+  if (!_dwebHasPreloadPathFilters(cfg)) {
+    return _dwebRouteKeysToPreload(loaderKeys, currentComponent);
+  }
+  const skip = new Set<string>();
+  const raw = _dwebNormPreloadComponentKey(currentComponent);
+  if (raw) {
+    skip.add(raw);
+    skip.add(raw.toLowerCase());
+  }
+  const loaderSet = new Set(loaderKeys.map((k) => String(k).trim()).filter(Boolean));
+  const hasRoutesFilter = Array.isArray(cfg.routes) && cfg.routes.length > 0;
+  const hasExclude = Array.isArray(cfg.exclude) && cfg.exclude.length > 0;
+  const depth = typeof cfg.depth === "number" ? cfg.depth : undefined;
+  const picked: string[] = [];
+  const seen = new Set<string>();
+  const tryAdd = (component: string, pathForMatch: string): void => {
+    const key = _dwebNormPreloadComponentKey(component);
+    if (!key) return;
+    if (key.startsWith("api/") || key === "api") return;
+    if (skip.has(key) || skip.has(key.toLowerCase())) return;
+    if (!loaderSet.has(key)) return;
+    if (depth != null && _dwebRoutePathDepth(pathForMatch) > depth) return;
+    if (hasRoutesFilter && !_dwebMatchesAnyPreloadPattern(cfg.routes, pathForMatch)) {
+      if (!(key === "_404" || key === "_500") || !_dwebMatchesAnyPreloadPattern(cfg.routes, key)) return;
+    }
+    if (hasExclude) {
+      if (
+        _dwebMatchesAnyPreloadPattern(cfg.exclude, pathForMatch) ||
+        ((key === "_404" || key === "_500") && _dwebMatchesAnyPreloadPattern(cfg.exclude, key))
+      ) return;
+    }
+    if (seen.has(key)) return;
+    seen.add(key);
+    picked.push(key);
+  };
+  for (const entry of routeEntries) {
+    if (!entry) continue;
+    tryAdd(entry.component, _dwebNormPreloadPath(entry.path));
+  }
+  if (hasRoutesFilter) {
+    for (const special of ["_404", "_500"]) {
+      if (!loaderSet.has(special)) continue;
+      const asPath = "/" + special;
+      const explicit = (cfg.routes || []).some((pat) => {
+        const revived = _dwebRevivePreloadPattern(pat);
+        if (typeof revived === "string") {
+          const n = _dwebNormPreloadPath(revived);
+          if (n === "/*") return false;
+        }
+        return _dwebMatchPreloadPattern(pat, asPath) || _dwebMatchPreloadPattern(pat, special);
+      });
+      if (!explicit) continue;
+      tryAdd(special, asPath);
+    }
+  }
+
+
+  return picked;
+}
+function _dwebResolvePreloadConcurrency(concurrency: number | null | undefined): number {
+  if (typeof concurrency === "number" && Number.isFinite(concurrency) && concurrency > 0) {
+    return Math.floor(concurrency);
+  }
+  return Number.POSITIVE_INFINITY;
+}
+function _dwebPreloadWithConcurrency(keys: string[], concurrency: number): Promise<void> {
+  if (keys.length === 0) return Promise.resolve();
+  const limit = Math.min(_dwebResolvePreloadConcurrency(concurrency), keys.length);
+  let next = 0;
+  const run = async (): Promise<void> => {
+    while (next < keys.length) {
+      const index = next++;
+      const key = keys[index]!;
+      try { await loadPageModule(key); } catch { /* preload must not break the current page */ }
+    }
+  };
+  const runners: Promise<void>[] = [];
+  for (let i = 0; i < limit; i++) runners.push(run());
+  return Promise.all(runners).then(() => undefined);
+}
+function _dwebPreloadOtherRoutes(currentComponent?: string | null): void {
+  const cfg = _dwebGetPreloadConfig();
+  if (!cfg.enabled) return;
+  if (_dwebRoutePreloadStarted) return;
+  _dwebRoutePreloadStarted = true;
+  const routes = (typeof globalThis !== "undefined" ? (globalThis as DwebGlobal).__DWEB_ROUTES__ : undefined) || [];
+  const keys = _dwebSelectPreloadKeys(
+    Object.keys(ROUTE_LOADERS),
+    routes.map((r) => ({ path: r.path, component: r.component })),
+    currentComponent,
+    cfg,
+  );
+  void _dwebPreloadWithConcurrency(keys, cfg.concurrency);
+}
+/** After first screen ready: schedule concurrent preload of other route modules. */
+function _dwebScheduleRoutePreload(currentComponent?: string | null): void {
+  if (!_dwebIsPreloadEnabled()) return;
+  const run = () => { _dwebPreloadOtherRoutes(currentComponent); };
+  if (typeof setTimeout === "function") setTimeout(run, 0);
+  else run();
+}
+async function _dwebShowRouteLoading(match: { route?: { path?: string } } | null): Promise<void> {
+  if (typeof document === "undefined" || !match) return;
+  if (!_dwebIsLoadingEnabled()) return;
+  if (_dwebPtAnimActive) return;
+  const _ptToken = _dwebPtLoadingToken;
+  _dwebEnsureLoadingStyles();
+  let el = document.getElementById("dweb-loading-overlay");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "dweb-loading-overlay";
+    el.setAttribute("aria-hidden", "true");
+    document.body.appendChild(el);
+  } else {
+    el.classList.remove("dweb-loading-done");
+  }
+  if (_dwebLoadingUnmount) {
+    try { _dwebLoadingUnmount(); } catch { /* ignore */ }
+    _dwebLoadingUnmount = null;
+  }
+  const pathKey = match.route?.path ?? "";
+  const key = ROUTE_LOADING_KEYS[pathKey] || ROUTE_LOADING_KEYS["/"] || "";
+  // custom _loading: do not paint default spinner first
+  if (!key) {
+    el.innerHTML = '<div class="dweb-spinner"></div>';
+    return;
+  }
+  try {
+    const mod = await import("./routes/" + key + ".tsx") as Record<string, unknown>;
+    if (_ptToken !== _dwebPtLoadingToken) {
+      el.remove();
+      return;
+    }
+    const C = mod?.default ?? mod?.Loading;
+    if (!C) {
+      el.innerHTML = '<div class="dweb-spinner"></div>';
+      return;
+    }
+    el.innerHTML = "";
+    ${
+    isViewEngine
+      ? `_dwebLoadingUnmount = mount(() => () => (typeof C === "function" ? (C as (p: Record<string, unknown>) => unknown)({}) : C), el);`
+      : `const _lr = await renderCSR({ engine, component: C, container: "#dweb-loading-overlay", props: {}, debug: false });
+    _dwebLoadingUnmount = _lr?.unmount ?? null;`
+  }
+  } catch {
+    el.innerHTML = '<div class="dweb-spinner"></div>';
+  }
+}
+`;
+  /**
+   * Client navigation class deferral: html/body class changes made before the next page is
+   * rendered (app click handler before navigate, or afterRoute, which the router runs before
+   * onRouteChange renders) are reverted to the class from before the navigation. The latest
+   * class the app asked for is remembered and applied when the new page is rendered.
+   * The stable class is sampled once per frame while idle and at pointerdown/keydown/click
+   * capture (before app handlers), because a pre-navigate class change happens in the same
+   * task as history.pushState.
+   */
+  const pageBackgroundHoldHelpersCode = `
+type _DwebClsSnap = { html: string | null; body: string | null };
+let _dwebClsStable: _DwebClsSnap | null = null;
+let _dwebClsHolding = false;
+let _dwebClsWanted: _DwebClsSnap | null = null;
+let _dwebClsRestoring = false;
+let _dwebClsObserver: MutationObserver | null = null;
+let _dwebClsLastPath = "";
+function _dwebClsPathKey(): string {
+  if (typeof location === "undefined") return "";
+  return (location.pathname || "/") + (location.search || "");
+}
+function _dwebClsRead(): _DwebClsSnap | null {
+  if (typeof document === "undefined" || !document.body || !document.documentElement) return null;
+  return {
+    html: document.documentElement.getAttribute("class"),
+    body: document.body.getAttribute("class"),
+  };
+}
+function _dwebClsSample(): void {
+  if (_dwebClsHolding) return;
+  const s = _dwebClsRead();
+  if (s) _dwebClsStable = s;
+}
+function _dwebClsWrite(el: Element, value: string | null): void {
+  if (value === null) el.removeAttribute("class");
+  else el.setAttribute("class", value);
+}
+/** Record the app's requested class and put back the pre-navigation class. */
+function _dwebClsRevertEarlyChanges(): void {
+  if (!_dwebClsHolding || !document.body) return;
+  const base = _dwebClsStable;
+  if (!base) return;
+  const html = document.documentElement;
+  const body = document.body;
+  const curHtml = html.getAttribute("class");
+  const curBody = body.getAttribute("class");
+  if (curHtml === base.html && curBody === base.body) return;
+  _dwebClsWanted = { html: curHtml, body: curBody };
+  _dwebClsRestoring = true;
+  try {
+    if (curHtml !== base.html) _dwebClsWrite(html, base.html);
+    if (curBody !== base.body) _dwebClsWrite(body, base.body);
+  } finally {
+    _dwebClsRestoring = false;
+  }
+}
+function _dwebClsBeginHold(): void {
+  if (typeof document === "undefined" || !document.body) return;
+  if (!_dwebClsStable) _dwebClsStable = _dwebClsRead();
+  if (!_dwebClsHolding) {
+    _dwebClsHolding = true;
+    _dwebClsWanted = null;
+    if (!_dwebClsObserver && typeof MutationObserver === "function") {
+      _dwebClsObserver = new MutationObserver(() => {
+        if (_dwebClsRestoring) return;
+        _dwebClsRevertEarlyChanges();
+      });
+    }
+    if (_dwebClsObserver) {
+      _dwebClsObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      _dwebClsObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+  // Class may already have changed synchronously before pushState (click handler).
+  _dwebClsRevertEarlyChanges();
+}
+/**
+ * Called from the route render itself, after the next page state has been set.
+ * Apply the deferred class in that same turn so it lands with the render,
+ * not on click and not after the page has already been shown.
+ */
+function _dwebReleasePageBackground(): void {
+  if (!_dwebClsHolding) return;
+  _dwebApplyDeferredPageClass();
+}
+function _dwebApplyDeferredPageClass(): void {
+  if (!_dwebClsHolding) return;
+  _dwebClsHolding = false;
+  if (_dwebClsObserver) {
+    _dwebClsObserver.disconnect();
+    // Drop records queued for the reverted mutations.
+    _dwebClsObserver.takeRecords();
+  }
+  const wanted = _dwebClsWanted;
+  _dwebClsWanted = null;
+  if (wanted && document.body) {
+    if (document.documentElement.getAttribute("class") !== wanted.html) {
+      _dwebClsWrite(document.documentElement, wanted.html);
+    }
+    if (document.body.getAttribute("class") !== wanted.body) {
+      _dwebClsWrite(document.body, wanted.body);
+    }
+  }
+  _dwebClsSample();
+}
+function _dwebClsOnHistoryChange(): void {
+  const now = _dwebClsPathKey();
+  if (now === _dwebClsLastPath) return;
+  _dwebClsLastPath = now;
+  _dwebClsBeginHold();
+}
+(function _dwebInstallPageClassDeferral(): void {
+  if (typeof window === "undefined" || typeof document === "undefined" || typeof history === "undefined") return;
+  const g = globalThis as unknown as { __DWEB_BG_HOLD_INSTALLED__?: boolean };
+  if (g.__DWEB_BG_HOLD_INSTALLED__) return;
+  g.__DWEB_BG_HOLD_INSTALLED__ = true;
+  _dwebClsLastPath = _dwebClsPathKey();
+  const startSampling = (): void => {
+    _dwebClsSample();
+    if (typeof requestAnimationFrame === "function") {
+      const tick = (): void => {
+        _dwebClsSample();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  };
+  if (document.body) startSampling();
+  else document.addEventListener("DOMContentLoaded", startSampling, { once: true });
+  for (const type of ["pointerdown", "mousedown", "touchstart", "keydown", "click"]) {
+    document.addEventListener(type, () => { _dwebClsSample(); }, true);
+  }
+  const wrap = (name: "pushState" | "replaceState"): void => {
+    const orig = history[name];
+    if (typeof orig !== "function") return;
+    history[name] = function (this: History, ...args: Parameters<History["pushState"]>) {
+      const ret = orig.apply(this, args);
+      _dwebClsOnHistoryChange();
+      return ret;
+    } as History["pushState"];
+  };
+  wrap("pushState");
+  wrap("replaceState");
+  window.addEventListener("popstate", () => { _dwebClsOnHistoryChange(); }, true);
+  // Synchronous revert: afterRoute runs in a microtask continuation, and code right after a
+  // class change must already see the current page's class. The observer stays as a fallback.
+  const isRoot = (el: Element | null | undefined): boolean =>
+    !!el && (el === document.documentElement || el === document.body);
+  const afterChange = (el: Element | null | undefined): void => {
+    if (_dwebClsHolding && !_dwebClsRestoring && isRoot(el)) _dwebClsRevertEarlyChanges();
+  };
+  // Relative classList edits (remove old, add new) must apply to the class the app intends,
+  // not to the restored current-page class, otherwise intermediate steps get recorded.
+  const pendingRoot = (el: Element | null | undefined): el is Element =>
+    _dwebClsHolding && !_dwebClsRestoring && isRoot(el);
+  // Put the intended class on both html and body: the recorded change reads both.
+  const showIntended = (_el: Element): void => {
+    const wanted = _dwebClsWanted;
+    if (!wanted || !document.body) return;
+    _dwebClsRestoring = true;
+    try {
+      const html = document.documentElement;
+      if (html.getAttribute("class") !== wanted.html) _dwebClsWrite(html, wanted.html);
+      if (document.body.getAttribute("class") !== wanted.body) {
+        _dwebClsWrite(document.body, wanted.body);
+      }
+    } finally {
+      _dwebClsRestoring = false;
+    }
+  };
+  const listProto = typeof DOMTokenList === "function" ? DOMTokenList.prototype : null;
+  const listOwner = typeof WeakMap === "function" ? new WeakMap<DOMTokenList, Element>() : null;
+  if (listProto && listOwner && typeof Element === "function") {
+    const classListDesc = Object.getOwnPropertyDescriptor(Element.prototype, "classList");
+    if (classListDesc && typeof classListDesc.get === "function") {
+      const origGet = classListDesc.get;
+      Object.defineProperty(Element.prototype, "classList", {
+        ...classListDesc,
+        get: function (this: Element) {
+          const list = origGet.call(this) as DOMTokenList;
+          if (list && isRoot(this)) listOwner.set(list, this);
+          return list;
+        },
+      });
+    }
+    for (const name of ["add", "remove", "toggle", "replace"] as const) {
+      const orig = listProto[name] as unknown as (...a: unknown[]) => unknown;
+      if (typeof orig !== "function") continue;
+      Object.defineProperty(listProto, name, {
+        configurable: true,
+        writable: true,
+        value: function (this: DOMTokenList, ...args: unknown[]) {
+          const el = listOwner.get(this);
+          if (pendingRoot(el)) showIntended(el);
+          const ret = orig.apply(this, args);
+          afterChange(el);
+          return ret;
+        },
+      });
+    }
+    const valueDesc = Object.getOwnPropertyDescriptor(listProto, "value");
+    if (valueDesc && valueDesc.set && valueDesc.get) {
+      const origSet = valueDesc.set;
+      Object.defineProperty(listProto, "value", {
+        ...valueDesc,
+        set: function (this: DOMTokenList, v: string) {
+          origSet.call(this, v);
+          afterChange(listOwner.get(this));
+        },
+      });
+    }
+  }
+  if (typeof Element === "function") {
+    const classDesc = Object.getOwnPropertyDescriptor(Element.prototype, "className");
+    if (classDesc && classDesc.set && classDesc.get) {
+      const origSet = classDesc.set;
+      Object.defineProperty(Element.prototype, "className", {
+        ...classDesc,
+        set: function (this: Element, v: string) {
+          origSet.call(this, v);
+          afterChange(this);
+        },
+      });
+    }
+    const origSetAttribute = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (this: Element, name: string, value: string): void {
+      origSetAttribute.call(this, name, value);
+      if (String(name).toLowerCase() === "class") afterChange(this);
+    };
+    const origRemoveAttribute = Element.prototype.removeAttribute;
+    Element.prototype.removeAttribute = function (this: Element, name: string): void {
+      origRemoveAttribute.call(this, name);
+      if (String(name).toLowerCase() === "class") afterChange(this);
+    };
+  }
+})();
+`;
+
+  const pageTransitionHelpersCode =
+    '/** Client SPA page-transition runtime (CSR/Hybrid client navigations). */\ntype _DwebPtOpts = { type: string; durationMs: number; easing: string; origin?: string };\nfunction _dwebNormalizePt(raw: unknown): _DwebPtOpts {\n  if (raw == null || raw === "none") return { type: "none", durationMs: 0, easing: "ease" };\n  if (typeof raw === "string") {\n    const type = raw || "fade";\n    const spring = type === "spring";\n    return { type, durationMs: spring ? 480 : 320, easing: spring ? "cubic-bezier(0.22, 1.2, 0.36, 1)" : "cubic-bezier(0.22, 0.61, 0.36, 1)" };\n  }\n  const obj = raw as Record<string, unknown>;\n  const type = String(obj.type ?? obj.name ?? "fade");\n  const spring = type === "spring";\n  return {\n    type,\n    durationMs: typeof obj.durationMs === "number" ? obj.durationMs : (spring ? 480 : 320),\n    easing: typeof obj.easing === "string" ? obj.easing : (spring ? "cubic-bezier(0.22, 1.2, 0.36, 1)" : "cubic-bezier(0.22, 0.61, 0.36, 1)"),\n    origin: typeof obj.origin === "string" ? obj.origin : undefined,\n  };\n}\nlet _dwebPrevPagePt: unknown = undefined;\nfunction _dwebResolvePt(pageRaw: unknown): _DwebPtOpts {\n  const app = (typeof globalThis !== "undefined" ? (globalThis as DwebGlobal).__DWEB_TRANSITION__ : undefined);\n  if (pageRaw != null) return _dwebNormalizePt(pageRaw);\n  if (_dwebPrevPagePt != null) return _dwebNormalizePt(_dwebPrevPagePt);\n  return _dwebNormalizePt(app);\n}\nfunction _dwebEnsurePtStyles(): void {\n  if (typeof document === "undefined") return;\n  if (document.getElementById("dweb-page-transition-styles")) return;\n  const tpl = document.createElement("template");\n  tpl.innerHTML = "<style id=\\"dweb-page-transition-styles\\">\\n.dweb-pt-host{position:relative;isolation:isolate}\\n.dweb-pt-host.dweb-pt-front{z-index:1}\\n.dweb-pt-outgoing{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}\\n.dweb-pt-outgoing.dweb-pt-front{z-index:1}\\n.dweb-pt-outgoing > *{height:100%}\\n.dweb-pt-dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}\\n@keyframes dweb-pt-enter-push{from{transform:translate3d(100%,0,0)}to{transform:translate3d(0,0,0)}}\\n@keyframes dweb-pt-leave-push{from{transform:translate3d(0,0,0)}to{transform:translate3d(-22%,0,0)}}\\n@keyframes dweb-pt-enter-pop{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(0,0,0)}}\\n@keyframes dweb-pt-leave-pop{from{transform:translate3d(0,0,0)}to{transform:translate3d(100%,0,0)}}\\n@keyframes dweb-pt-enter-up{from{transform:translate3d(0,100vh,0)}to{transform:translate3d(0,0,0)}}\\n@keyframes dweb-pt-leave-up{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,12vh,0)}}\\n@keyframes dweb-pt-enter-down{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}\\n@keyframes dweb-pt-leave-down{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,12vh,0)}}\\n@keyframes dweb-pt-fade-in{from{opacity:0}to{opacity:1}}\\n@keyframes dweb-pt-fade-out{from{opacity:1}to{opacity:0}}\\n@keyframes dweb-pt-fade-shift-in{from{opacity:0;transform:translate3d(0,16px,0)}to{opacity:1;transform:translate3d(0,0,0)}}\\n@keyframes dweb-pt-fade-shift-out{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(0,-10px,0)}}\\n@keyframes dweb-pt-zoom-in{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:scale(1)}}\\n@keyframes dweb-pt-zoom-out-leave{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.88)}}\\n@keyframes dweb-pt-parallax-in{from{transform:translate3d(100%,0,0)}to{transform:translate3d(0,0,0)}}\\n@keyframes dweb-pt-parallax-out{from{transform:translate3d(0,0,0)}to{transform:translate3d(-40%,0,0)}}\\n@keyframes dweb-pt-flip-in{from{transform:perspective(1200px) rotateY(-90deg)}to{transform:perspective(1200px) rotateY(0)}}\\n@keyframes dweb-pt-flip-out{from{transform:perspective(1200px) rotateY(0)}to{transform:perspective(1200px) rotateY(90deg)}}\\n@keyframes dweb-pt-curl-in{from{transform:perspective(1400px) rotateY(-28deg) translate3d(40%,0,0)}to{transform:none}}\\n@keyframes dweb-pt-curl-out{from{transform:none}to{transform:perspective(1400px) rotateY(18deg) translate3d(-18%,0,0)}}\\n@keyframes dweb-pt-fold-in{from{transform:scaleY(.08);transform-origin:top}to{transform:scaleY(1);transform-origin:top}}\\n@keyframes dweb-pt-fold-out{from{transform:scaleY(1);transform-origin:top}to{transform:scaleY(.08);transform-origin:top}}\\n@keyframes dweb-pt-wipe-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}\\n@keyframes dweb-pt-wipe-out{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}\\n@keyframes dweb-pt-circle-in{from{clip-path:circle(0% at var(--dweb-pt-ox,50%) var(--dweb-pt-oy,50%))}to{clip-path:circle(150% at var(--dweb-pt-ox,50%) var(--dweb-pt-oy,50%))}}\\n@keyframes dweb-pt-circle-out{from{clip-path:circle(150% at var(--dweb-pt-ox,50%) var(--dweb-pt-oy,50%))}to{clip-path:circle(0% at var(--dweb-pt-ox,50%) var(--dweb-pt-oy,50%))}}\\n@keyframes dweb-pt-container-in{from{opacity:0;transform:scale(.92);border-radius:24px}to{opacity:1;transform:scale(1);border-radius:0}}\\n@keyframes dweb-pt-container-out{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.04)}}\\n.dweb-pt-enter-push{animation:dweb-pt-enter-push var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-push{animation:dweb-pt-leave-push var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-pop{animation:dweb-pt-enter-pop var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-pop{animation:dweb-pt-leave-pop var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-slide-up{animation:dweb-pt-enter-up var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-slide-up{animation:dweb-pt-leave-up var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-slide-top,.dweb-pt-enter-slide-down{animation:dweb-pt-enter-down var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-slide-top,.dweb-pt-leave-slide-down{animation:dweb-pt-leave-down var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-fade,.dweb-pt-enter-shared-element,.dweb-pt-enter-hero{animation:dweb-pt-fade-in var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-fade,.dweb-pt-leave-shared-element,.dweb-pt-leave-hero{animation:dweb-pt-fade-out var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-fade-shift{animation:dweb-pt-fade-shift-in var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-fade-shift{animation:dweb-pt-fade-shift-out var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-zoom-in,.dweb-pt-enter-spring{animation:dweb-pt-zoom-in var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-zoom-in,.dweb-pt-leave-spring{animation:dweb-pt-fade-out var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-scale-down,.dweb-pt-enter-zoom-out{animation:dweb-pt-fade-in var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-scale-down,.dweb-pt-leave-zoom-out{animation:dweb-pt-zoom-out-leave var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-parallax{animation:dweb-pt-parallax-in var(--dweb-pt-ms,360ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-parallax{animation:dweb-pt-parallax-out var(--dweb-pt-ms,360ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-flip{animation:dweb-pt-flip-in var(--dweb-pt-ms,420ms) var(--dweb-pt-ease, ease) both;transform-style:preserve-3d;backface-visibility:hidden}\\n.dweb-pt-leave-flip{animation:dweb-pt-flip-out var(--dweb-pt-ms,420ms) var(--dweb-pt-ease, ease) both;transform-style:preserve-3d;backface-visibility:hidden}\\n.dweb-pt-enter-page-curl{animation:dweb-pt-curl-in var(--dweb-pt-ms,480ms) var(--dweb-pt-ease, ease) both;transform-origin:left center}\\n.dweb-pt-leave-page-curl{animation:dweb-pt-curl-out var(--dweb-pt-ms,480ms) var(--dweb-pt-ease, ease) both;transform-origin:left center}\\n.dweb-pt-enter-fold{animation:dweb-pt-fold-in var(--dweb-pt-ms,380ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-fold{animation:dweb-pt-fold-out var(--dweb-pt-ms,380ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-wipe{animation:dweb-pt-wipe-in var(--dweb-pt-ms,360ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-wipe{animation:dweb-pt-wipe-out var(--dweb-pt-ms,360ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-circular-reveal{animation:dweb-pt-circle-in var(--dweb-pt-ms,420ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-circular-reveal{animation:dweb-pt-circle-out var(--dweb-pt-ms,420ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-enter-container-transform{animation:dweb-pt-container-in var(--dweb-pt-ms,380ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-container-transform{animation:dweb-pt-container-out var(--dweb-pt-ms,380ms) var(--dweb-pt-ease, ease) both}\\n.dweb-pt-leave-push .dweb-pt-dim,.dweb-pt-leave-parallax .dweb-pt-dim{opacity:.18;transition:opacity var(--dweb-pt-ms,320ms) var(--dweb-pt-ease, ease)}\\n</style>";\n  const node = tpl.content.firstElementChild;\n  if (node) document.head.appendChild(node);\n}\nfunction _dwebPtWait(ms: number): Promise<void> {\n  return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));\n}\nfunction _dwebPtSetVars(el: HTMLElement, opts: _DwebPtOpts): void {\n  el.style.setProperty("--dweb-pt-ms", opts.durationMs + "ms");\n  el.style.setProperty("--dweb-pt-ease", opts.easing);\n  const origin = opts.origin || "50% 50%";\n  const parts = origin.trim().split(/\\s+/);\n  el.style.setProperty("--dweb-pt-ox", parts[0] || "50%");\n  el.style.setProperty("--dweb-pt-oy", parts[1] || parts[0] || "50%");\n  }\nfunction _dwebResolvePtHost(host: HTMLElement | string | null | undefined): HTMLElement | null {\n  if (!host) return null;\n  if (typeof host !== "string") return host;\n  if (typeof document === "undefined") return null;\n  return document.querySelector("#" + host) as HTMLElement | null;\n}\nfunction _dwebMarkSharedElements(root: ParentNode | null): Array<{ el: HTMLElement; prev: string }> {\n  const marked: Array<{ el: HTMLElement; prev: string }> = [];\n  if (!root || typeof document === "undefined") return marked;\n  const nodes = root.querySelectorAll("[data-dweb-shared]");\n  nodes.forEach((node) => {\n    const el = node as HTMLElement;\n    const id = (el.getAttribute("data-dweb-shared") || "").trim();\n    if (!id) return;\n    const prev = el.style.viewTransitionName || "";\n    el.style.viewTransitionName = "dweb-shared-" + id.replace(/[^a-zA-Z0-9_-]/g, "-");\n    marked.push({ el, prev });\n  });\n  return marked;\n}\nfunction _dwebClearSharedMarks(marked: Array<{ el: HTMLElement; prev: string }>): void {\n  for (const m of marked) {\n    if (m.prev) m.el.style.viewTransitionName = m.prev;\n    else m.el.style.viewTransitionName = "";\n  }\n}\nfunction _dwebPtFixedRoots(root: HTMLElement): HTMLElement[] {\n  const out: HTMLElement[] = [];\n  const nodes = root.querySelectorAll("*");\n  for (let i = 0; i < nodes.length; i++) {\n    const n = nodes[i];\n    if (!(n instanceof HTMLElement)) continue;\n    if (getComputedStyle(n).position !== "fixed") continue;\n    let nested = false;\n    let p = n.parentElement;\n    while (p && p !== root) {\n      if (getComputedStyle(p).position === "fixed") { nested = true; break; }\n      p = p.parentElement;\n    }\n    if (!nested) out.push(n);\n  }\n  return out;\n}\nfunction _dwebPtLiftFixed(\n  root: HTMLElement,\n  store: Array<{ el: HTMLElement; parent: Node; next: Node | null }>,\n): void {\n  const fixed = _dwebPtFixedRoots(root);\n  for (const el of fixed) {\n    const parent = el.parentNode;\n    if (!parent) continue;\n    store.push({ el, parent, next: el.nextSibling });\n    document.body.appendChild(el);\n  }\n}\nfunction _dwebPtRestoreFixed(\n  store: Array<{ el: HTMLElement; parent: Node; next: Node | null }>,\n): void {\n  for (const h of store) {\n    if (!h.el.isConnected) continue;\n    if (h.parent.isConnected) {\n      const next = h.next && h.next.parentNode === h.parent ? h.next : null;\n      h.parent.insertBefore(h.el, next);\n    } else {\n      h.el.remove();\n    }\n  }\n  store.length = 0;\n}\nfunction _dwebBuildPageContext(match: { params?: Record<string, string>; query?: Record<string, string> } | null | undefined): Record<string, unknown> {\n  const loc = typeof location !== "undefined" ? location : { href: "/", pathname: "/", search: "" };\n  const pathnameRaw = loc.pathname || "/";\n  const pathname = pathnameRaw.replace(/\\/$/, "") || "/";\n  const search = loc.search || "";\n  const url = loc.href || (pathname + search);\n  const cookies: Record<string, string> = {};\n  if (typeof document !== "undefined" && document.cookie) {\n    const parts = document.cookie.split(";");\n    for (let i = 0; i < parts.length; i++) {\n      const part = parts[i];\n      const eq = part.indexOf("=");\n      if (eq < 0) continue;\n      const key = part.slice(0, eq).trim();\n      let value = part.slice(eq + 1).trim();\n      if (!key) continue;\n      try { value = decodeURIComponent(value); } catch (_e) { /* keep raw */ }\n      cookies[key] = value;\n    }\n  }\n  let req: Request | undefined;\n  try { req = new Request(url); } catch (_e) { req = undefined; }\n  return {\n    url,\n    pathname,\n    path: pathname,\n    search,\n    params: (match && match.params) || {},\n    query: (match && match.query) || {},\n    cookies,\n    req,\n    request: req,\n    method: "GET",\n    headers: req ? req.headers : undefined,\n  };\n}\nasync function _dwebResolvePageTransitionRaw(\n  pageRaw: unknown,\n  match: { params?: Record<string, string>; query?: Record<string, string> } | null | undefined,\n): Promise<unknown> {\n  if (typeof pageRaw !== "function") return pageRaw;\n  try {\n    return await (pageRaw as (ctx: Record<string, unknown>) => unknown)(_dwebBuildPageContext(match));\n  } catch (_e) {\n    return undefined;\n  }\n}\nlet _dwebPtSeq = 0;\nlet _dwebPtCleanup: (() => void) | null = null;\nfunction _dwebPtAbortActive(): void {\n  const c = _dwebPtCleanup;\n  _dwebPtCleanup = null;\n  if (c) c();\n}\nfunction _dwebPtClearHostAnim(host: HTMLElement): void {\n  const drop: string[] = [];\n  host.classList.forEach((name) => {\n    if (\n      name === "dweb-pt-host" ||\n      name === "dweb-pt-front" ||\n      name.indexOf("dweb-pt-enter-") === 0 ||\n      name.indexOf("dweb-pt-leave-") === 0\n    ) drop.push(name);\n  });\n  for (let i = 0; i < drop.length; i++) host.classList.remove(drop[i]);\n  host.style.removeProperty("transform");\n  host.style.removeProperty("animation");\n  host.style.removeProperty("clip-path");\n  host.style.removeProperty("opacity");\n  host.style.removeProperty("border-radius");\n  host.style.removeProperty("--dweb-pt-ms");\n  host.style.removeProperty("--dweb-pt-ease");\n  host.style.removeProperty("--dweb-pt-ox");\n  host.style.removeProperty("--dweb-pt-oy");\n}\nasync function _dwebWithPageTransition(\n  hostIn: HTMLElement | string,\n  pageRaw: unknown,\n  renderNext: () => Promise<void> | void,\n  match?: { params?: Record<string, string>; query?: Record<string, string> } | null,\n): Promise<void> {\n  _dwebEnsurePtStyles();\n  const host = _dwebResolvePtHost(hostIn);\n  pageRaw = await _dwebResolvePageTransitionRaw(pageRaw, match);\n  const opts = _dwebResolvePt(pageRaw);\n  // Cancel any in-flight transition before starting a new one (rapid tab switches).\n  _dwebPtAbortActive();\n  const seq = ++_dwebPtSeq;\n  if (!host || !opts.type || opts.type === "none" || opts.durationMs <= 0) {\n    _dwebPtSuppressLoading();\n    try {\n      await renderNext();\n    } finally {\n      if (seq === _dwebPtSeq) _dwebPtReleaseLoading();\n    }\n    return;\n  }\n  const sharedTypes = new Set(["shared-element", "hero"]);\n  const vtTypes = new Set(["fade", "shared-element", "hero"]);\n  const useVT = typeof (document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }).startViewTransition === "function"\n    && vtTypes.has(opts.type);\n  if (useVT) {\n    let marked: Array<{ el: HTMLElement; prev: string }> = [];\n    if (sharedTypes.has(opts.type)) marked = _dwebMarkSharedElements(host);\n    _dwebPtSuppressLoading();\n    const vt = (document as Document & { startViewTransition: (cb: () => void | Promise<void>) => { finished: Promise<void> } }).startViewTransition(async () => {\n      await renderNext();\n      if (sharedTypes.has(opts.type)) {\n        _dwebClearSharedMarks(marked);\n        marked = _dwebMarkSharedElements(host);\n      }\n    });\n    try { await vt.finished; } catch { /* aborted */ }\n    _dwebClearSharedMarks(marked);\n    if (seq === _dwebPtSeq) _dwebPtReleaseLoading();\n    return;\n  }\n  _dwebPtSuppressLoading();\n  const outgoingOnTop = new Set(["pop", "zoom-out", "scale-down", "fade", "fade-shift", "hero", "shared-element"]);\n  const frontOutgoing = outgoingOnTop.has(opts.type);\n  host.classList.add("dweb-pt-host");\n  if (!frontOutgoing) host.classList.add("dweb-pt-front");\n  _dwebPtSetVars(host, opts);\n  const prevBg = host.style.background;\n  const prevHtmlOverflow = document.documentElement.style.overflow;\n  const prevBodyOverflow = document.body.style.overflow;\n  document.documentElement.style.overflow = "hidden";\n  document.body.style.overflow = "hidden";\n  const hostBg = getComputedStyle(host).backgroundColor || "";\n  const hostCompact = hostBg.split(" ").join("");\n  const isTransparent = !hostBg || hostBg === "transparent" || hostCompact === "rgba(0,0,0,0)";\n  const readBg = (el: Element) => {\n    const cs = getComputedStyle(el);\n    const color = cs.backgroundColor || "";\n    const compact = color.split(" ").join("");\n    const transparent = !color || color === "transparent" || compact === "rgba(0,0,0,0)";\n    const image = cs.backgroundImage || "";\n    const hasImage = !!image && image !== "none";\n    return { background: cs.background, transparent, hasImage };\n  };\n  const paintHostFromPage = (): void => {\n    const bodyBg = readBg(document.body);\n    const htmlBg = readBg(document.documentElement);\n    const src = (bodyBg.hasImage || !bodyBg.transparent) ? bodyBg : htmlBg;\n    if (src.hasImage || !src.transparent) host.style.background = src.background;\n    else host.style.backgroundColor = "#ffffff";\n  };\n  if (isTransparent) paintHostFromPage();\n  const outgoing = document.createElement("div");\n  outgoing.className = "dweb-pt-outgoing dweb-pt-leave-" + opts.type + (frontOutgoing ? " dweb-pt-front" : "");\n  _dwebPtSetVars(outgoing, opts);\n  const clone = host.cloneNode(true) as HTMLElement;\n  clone.removeAttribute("id");\n  clone.classList.remove("dweb-pt-front");\n  clone.style.pointerEvents = "none";\n  const dim = document.createElement("div");\n  dim.className = "dweb-pt-dim";\n  outgoing.appendChild(clone);\n  outgoing.appendChild(dim);\n  const parent = host.parentElement || document.body;\n  parent.appendChild(outgoing);\n  const cloneFixed = _dwebPtFixedRoots(clone);\n  for (let i = 0; i < cloneFixed.length; i++) cloneFixed[i].style.visibility = "hidden";\n  _dwebPtSuppressLoading();\n  const liftedFixed: Array<{ el: HTMLElement; parent: Node; next: Node | null }> = [];\n  let cleaned = false;\n  const cleanup = (): void => {\n    if (cleaned) return;\n    cleaned = true;\n    _dwebPtClearHostAnim(host);\n    _dwebPtRestoreFixed(liftedFixed);\n    host.style.background = prevBg;\n    host.style.removeProperty("background-color");\n    document.documentElement.style.overflow = prevHtmlOverflow;\n    document.body.style.overflow = prevBodyOverflow;\n    if (outgoing.isConnected) outgoing.remove();\n    if (typeof document !== "undefined") {\n      document.querySelectorAll(".dweb-pt-outgoing").forEach((el) => { el.remove(); });\n    }\n    _dwebPtReleaseLoading();\n  };\n  _dwebPtCleanup = cleanup;\n  try {\n    await renderNext();\n    if (seq !== _dwebPtSeq) return;\n    // Host was painted with the leaving page background so it would not flash.\n    // Once the next page has rendered, paint the host with that page\'s background.\n    if (isTransparent) paintHostFromPage();\n    _dwebPtLiftFixed(host, liftedFixed);\n    host.classList.add("dweb-pt-enter-" + opts.type);\n    _dwebPtSetVars(host, opts);\n    await _dwebPtWait(opts.durationMs + 32);\n    if (seq !== _dwebPtSeq) return;\n  } finally {\n    if (seq === _dwebPtSeq && _dwebPtCleanup === cleanup) {\n      _dwebPtCleanup = null;\n      cleanup();\n    }\n  }\n}\n';
   /** View：只更新 reactive root 的 viewState；非 view：卸载旧渲染树后重新 renderCSR。 */
   const hmrRenderSnippet = isViewEngine
     ? `RENDER_STATE.lastLayouts = skipLayouts ? [] : _hmrLayouts;
@@ -442,7 +990,9 @@ export function clearLayoutCache(): void {
       let _navProps: _NavProps = { params: match.params || {}, query: match.query || {} };
       /** 与 loadPageModule 并行发起 __data，但不阻塞阶段 1 渲染 */
       let _navDataPromise: Promise<_NavProps> | null = null;
-      if (!_reservedOrInvalid) {
+      /** CSR/Hybrid 才请求 /__data；SSR/SSG 整页跳转，不发该接口（含误触 onRouteChange） */
+      const _spaDataMode = _win.__DWEB_MODE__ === "csr" || _win.__DWEB_MODE__ === "hybrid";
+      if (_spaDataMode && !_reservedOrInvalid) {
         const _dataUrl = "${DWEB_DATA_PATH}" + _search;
         _navDataPromise = fetch(_dataUrl, { headers: { "${DWEB_DATA_PATH_HEADER}": _pathname } }).then(async (_dataRes): Promise<_NavProps> => {
           return (_dataRes && _dataRes.ok)
@@ -551,8 +1101,27 @@ export function clearLayoutCache(): void {
         _layoutsNav = layoutListNav.map((l, i) => ({ component: l.component, props: (_navLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> }));
       } else {
         const _prevLayouts = RENDER_STATE.lastLayouts ?? [];
+        const _pathNow = (typeof _win.location !== "undefined" && _win.location.pathname)
+          ? (_win.location.pathname.replace(/\\/$/, "") || "/")
+          : "/";
+        const _refreshLayoutPath = (prev: Record<string, unknown>): Record<string, unknown> => {
+          const out = Object.assign({}, prev);
+          const raw = out["data"];
+          const nested = raw != null && typeof raw === "object" && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>)
+            : null;
+          const hasPath = Object.prototype.hasOwnProperty.call(out, "pathname") ||
+            (nested != null && Object.prototype.hasOwnProperty.call(nested, "pathname"));
+          if (!hasPath) return out;
+          if (Object.prototype.hasOwnProperty.call(out, "pathname")) out.pathname = _pathNow;
+          if (nested != null) out["data"] = Object.assign({}, nested, { pathname: _pathNow });
+          return out;
+        };
         _layoutsNav = (!skipLayouts && _prevLayouts.length === layoutListNav.length && _prevLayouts.length > 0)
-          ? layoutListNav.map((l, i) => ({ component: l.component, props: (_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown> }))
+          ? layoutListNav.map((l, i) => ({
+            component: l.component,
+            props: _refreshLayoutPath((_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown>),
+          }))
           : layoutListNav;
       }
       const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`
@@ -562,8 +1131,27 @@ export function clearLayoutCache(): void {
         _layoutsNav = layouts.map((l, i) => ({ component: l.component, props: (_navLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> }));
       } else {
         const _prevLayouts = RENDER_STATE.lastLayouts ?? [];
+        const _pathNow = (typeof _win.location !== "undefined" && _win.location.pathname)
+          ? (_win.location.pathname.replace(/\\/$/, "") || "/")
+          : "/";
+        const _refreshLayoutPath = (prev: Record<string, unknown>): Record<string, unknown> => {
+          const out = Object.assign({}, prev);
+          const raw = out["data"];
+          const nested = raw != null && typeof raw === "object" && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>)
+            : null;
+          const hasPath = Object.prototype.hasOwnProperty.call(out, "pathname") ||
+            (nested != null && Object.prototype.hasOwnProperty.call(nested, "pathname"));
+          if (!hasPath) return out;
+          if (Object.prototype.hasOwnProperty.call(out, "pathname")) out.pathname = _pathNow;
+          if (nested != null) out["data"] = Object.assign({}, nested, { pathname: _pathNow });
+          return out;
+        };
         _layoutsNav = (!skipLayouts && _prevLayouts.length === layouts.length && _prevLayouts.length > 0)
-          ? layouts.map((l, i) => ({ component: l.component, props: (_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown> }))
+          ? layouts.map((l, i) => ({
+            component: l.component,
+            props: _refreshLayoutPath((_prevLayouts[i]?.props ?? l.props ?? {}) as Record<string, unknown>),
+          }))
           : layouts;
       }
       const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`;
@@ -579,7 +1167,7 @@ export function clearLayoutCache(): void {
        */
       const _nextViewRoot: _ViewStateRoot = { page: PageComponent, routeComponent: match.route.component, props: _pageProps, layouts: skipLayouts ? [] : _layoutsNav, skipLayouts };
       if (_isSameViewStateRoot(getViewState(), _nextViewRoot)) {
-        (g as DwebGlobal).__DWEB_ON_READY__?.();
+        _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();
         return;
       }
       /** 保留已有 reactive root：page/layout 分 Signal，切页只更新 page 时共享布局不被卸掉。 */
@@ -588,7 +1176,7 @@ export function clearLayoutCache(): void {
       if (!_viewReactiveRoot) {
         _viewEnsureReactiveRoot(containerId);
       }
-      (g as DwebGlobal).__DWEB_ON_READY__?.();`
+      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`
     : `${onRouteChangeMergeLayoutSnippet}
       RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;
       unmountPrevious();
@@ -604,16 +1192,18 @@ export function clearLayoutCache(): void {
         debug: !!(_win.__DWEB_DEBUG__),
       });
       RENDER_STATE.lastUnmount = csrResult?.unmount ?? null;
-      (g as DwebGlobal).__DWEB_ON_READY__?.();`;
+      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`;
 
   /**
-   * CSR `renderCurrentRoute`：首屏有服务端注入的 `__DATA__` 时用其 `page`/`layoutData`，用后即清空，避免
-   * 客户端 `onRouteChange` 误用；若已清空（如首屏后再次调用 `renderCurrentRoute`，i18n `onChange` 等），则
-   * 与 `onRouteChange` 相同请求 `/__data`，以恢复各层 `layout` 的 `load()` 数据（含 Session）。
+   * CSR `renderCurrentRoute`：首屏有服务端注入的 `__DATA__` 时用其 `page`/`layoutData`（按 `pathname`
+   * 对齐，与 hybrid hydrate 门控一致），用后即清空，避免 `onRouteChange` 误用；若已清空则仅在
+   * CSR/Hybrid 下请求 `/__data` 恢复 layout `load()` 数据。SSR/SSG 不发 `/__data`。
    */
   const csrRenderCurrentRouteDataSnippet =
     `const __d = (g as DwebGlobal).__DATA__;
-      const __use = __d != null && (match.route?.path ?? "") === (__d.route ?? "");
+      /** 与 hybrid hydrate 一致：优先 pathname，避免 route 图案误判导致 CSR 首屏多余 /__data */
+      const __dPathRaw = (typeof __d?.pathname === "string" && __d.pathname.length > 0) ? __d.pathname : (__d?.route ?? "");
+      const __use = __d != null && ((pathname || "/").replace(/\\/$/, "") || "/") === (String(__dPathRaw).replace(/\\/$/, "") || "/");
       type _CsrRcrDataProps = { params?: Record<string, string>; query?: Record<string, string>; layoutData?: unknown[]; data?: unknown };
       let _layoutData: unknown[] = [];
       let _props: Record<string, unknown>;
@@ -623,14 +1213,18 @@ export function clearLayoutCache(): void {
       } else {
         const _search = (typeof _win.location !== "undefined" && _win.location?.search) ? _win.location.search : "";
         let _rcrNav: _CsrRcrDataProps = {};
-        try {
-          const _dataUrl = "${DWEB_DATA_PATH}" + _search;
-          const _dataRes = await fetch(_dataUrl, { headers: { "${DWEB_DATA_PATH_HEADER}": pathname } });
-          if (_dataRes && _dataRes.ok) {
-            _rcrNav = (await _dataRes.json()) as _CsrRcrDataProps;
+        /** SSR/SSG 不请求 /__data；仅 CSR/Hybrid 在 __DATA__ 不可用时回拉 */
+        const _spaDataMode = _win.__DWEB_MODE__ === "csr" || _win.__DWEB_MODE__ === "hybrid";
+        if (_spaDataMode) {
+          try {
+            const _dataUrl = "${DWEB_DATA_PATH}" + _search;
+            const _dataRes = await fetch(_dataUrl, { headers: { "${DWEB_DATA_PATH_HEADER}": pathname } });
+            if (_dataRes && _dataRes.ok) {
+              _rcrNav = (await _dataRes.json()) as _CsrRcrDataProps;
+            }
+          } catch {
+            /* 与 onRouteChange：__data 失败则无 layoutData */
           }
-        } catch {
-          /* 与 onRouteChange：__data 失败则无 layoutData */
         }
         _layoutData = Array.isArray(_rcrNav.layoutData) ? _rcrNav.layoutData : [];
         _props = { params: _rcrNav.params || (match.params || {}), query: _rcrNav.query || (match.query || {}), data: _rcrNav.data } as Record<string, unknown>;
@@ -647,7 +1241,7 @@ export function clearLayoutCache(): void {
       if (_isSameViewStateRoot(getViewState(), _rcrNext)) {
         if (!_viewReactiveRoot) {
           _viewEnsureReactiveRoot(containerId);
-          _win.__DWEB_ON_READY__?.();
+          _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
         }
         return;
       }
@@ -656,13 +1250,13 @@ export function clearLayoutCache(): void {
       if (!_viewReactiveRoot && RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
       if (!_viewReactiveRoot) {
         _viewEnsureReactiveRoot(containerId);
-        _win.__DWEB_ON_READY__?.();
+        _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
       } else {
         if (typeof queueMicrotask === "function") {
-          queueMicrotask(() => { _viewEnsureReactiveRoot(containerId); _win.__DWEB_ON_READY__?.(); });
+          queueMicrotask(() => { _viewEnsureReactiveRoot(containerId); _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.(); });
         } else {
           _viewEnsureReactiveRoot(containerId);
-          _win.__DWEB_ON_READY__?.();
+          _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
         }
       }`
     : `if (RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
@@ -681,7 +1275,7 @@ export function clearLayoutCache(): void {
         debug: !!(_win.__DWEB_DEBUG__),
       });
       RENDER_STATE.lastUnmount = csrResult?.unmount ?? null;
-      (g as DwebGlobal).__DWEB_ON_READY__?.();`;
+      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`;
 
   /** initApp 内 layouts 加载后至 setupHydration 前：View Hybrid 预合并 layoutData，消除 viewState 初始 layouts=[] 与 hydrate 的 layouts.length 抖动 */
   const initAppLayoutsAndHydrateBody = isViewEngine
@@ -763,6 +1357,16 @@ export interface DwebGlobal {
     layoutData?: unknown[];
   };
   __DWEB_MODE__?: "csr" | "hybrid" | "ssr" | "ssg";
+  /** render.loading（默认 false）：是否启用 #dweb-loading-overlay */
+  __DWEB_LOADING__?: boolean;
+  /** render.preload（默认 false）：首屏就绪后预加载其他路由页面模块；可为 boolean 或序列化对象 */
+  __DWEB_PRELOAD__?: boolean | {
+    enabled: boolean;
+    depth?: number;
+    routes?: Array<string | { source: string; flags: string }>;
+    exclude?: Array<string | { source: string; flags: string }>;
+    concurrency?: number;
+  };
   /** View 整页水合错位策略（由 render.hydration.mismatchMode 注入；仅 continue|assert 走 hydrate） */
   __DWEB_MISMATCH_MODE__?: "continue" | "assert" | "remount";
   /** 是否为开发模式（服务端注入，用于区分 dev/prod 行为，如 CSS 强制刷新仅 dev 执行） */
@@ -829,6 +1433,9 @@ export interface LayoutComponent {
 }
 
 ${layoutCode}
+${routeLoadingHelpersCode}
+${pageTransitionHelpersCode}
+${pageBackgroundHoldHelpersCode}
 
 /**
  * 规范化组件路径用于 ROUTE_LOADERS 查找（Windows 兼容）
@@ -1285,6 +1892,7 @@ export async function setupHydrationRouterAndHmr(opts: {
         const hydrationData = g.__DATA__!;
         const componentPath = hydrationData.component || "";
         const module = await loadPageModule(componentPath) as Record<string, unknown>;
+        _dwebPrevPagePt = (module as Record<string, unknown>)?.transition ?? (module as Record<string, unknown>)?.pageTransition;
         const PageComponent = module?.default ?? module?.Page;
         if (!PageComponent) {
           const msg = ${
@@ -1403,7 +2011,9 @@ export async function setupHydrationRouterAndHmr(opts: {
           try {
             const _hmrPathname = (typeof _win.location !== "undefined" && _win.location.pathname) ? _win.location.pathname : "/";
             const _hmrSearch = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
-            if (_hmrPathname && _hmrPathname !== "${DWEB_DATA_PATH}" && _hmrPathname.indexOf("/_") !== 0 && _hmrPathname.indexOf("//") === -1) {
+            /** SSR/SSG 不经 /__data 软刷新；仅 CSR/Hybrid 拉 load 数据 */
+            const _spaDataMode = _win.__DWEB_MODE__ === "csr" || _win.__DWEB_MODE__ === "hybrid";
+            if (_spaDataMode && _hmrPathname && _hmrPathname !== "${DWEB_DATA_PATH}" && _hmrPathname.indexOf("/_") !== 0 && _hmrPathname.indexOf("//") === -1) {
               const _hmrDataUrl = "${DWEB_DATA_PATH}" + _hmrSearch;
               const _hmrDataRes = await fetch(_hmrDataUrl, { headers: { "${DWEB_DATA_PATH_HEADER}": _hmrPathname } });
               if (_hmrDataRes && _hmrDataRes.ok) {
@@ -1490,7 +2100,7 @@ export async function setupHydrationRouterAndHmr(opts: {
   const _routeChangeReadyPath = (typeof _win.location !== "undefined" && _win.location?.pathname) ? _win.location.pathname.replace(/\\/$/, "") || "/" : "/";
   let skipNextRouteChange = true;
   router.onRouteChange(async (match) => {
-    if (!match) { unmountPrevious(); await renderNotFound(containerId); return; }
+    if (!match) { unmountPrevious(); await renderNotFound(containerId); _dwebReleasePageBackground(); return; }
     if (skipNextRouteChange) {
       skipNextRouteChange = false;
       const _cbPath = (typeof _win.location !== "undefined" && _win.location?.pathname) ? _win.location.pathname.replace(/\\/$/, "") || "/" : "/";
@@ -1503,42 +2113,60 @@ export async function setupHydrationRouterAndHmr(opts: {
       if (_hydPath === _dataPath) return;
     }
     try {
+      void _dwebShowRouteLoading(match);
       ${deferredNavLoadModuleSnippet}
-      if (!module) { unmountPrevious(); await renderNotFound(containerId); return; }
+      if (!module) { unmountPrevious(); await renderNotFound(containerId); _dwebReleasePageBackground(); return; }
       const PageComponent = module.default ?? module.Page;
-      if (!PageComponent) { unmountPrevious(); await renderNotFound(containerId); return; }
+      if (!PageComponent) { unmountPrevious(); await renderNotFound(containerId); _dwebReleasePageBackground(); return; }
+      const _destTransitionRaw = (module as Record<string, unknown>).transition ?? (module as Record<string, unknown>).pageTransition;
+      // Destination export wins; otherwise keep the leaving page's own effect (e.g. back to a list without export).
+      const _pageTransitionRaw = _destTransitionRaw != null ? _destTransitionRaw : _dwebPrevPagePt;
+      _dwebPrevPagePt = _destTransitionRaw;
       const skipLayouts = module.inheritLayout === false;
       /**
        * 两阶段导航渲染：首帧只带 params/query（不阻塞等 __data）；__data 返回后 patch head 并二次渲染。
        * @param _props 当前导航 props（含 __data 的 data/layoutData/metadata）
        * @param _withHead 是否在渲染前写入 document.head（首帧跳过，避免无 SEO 数据时清掉 title）
        */
-      const _renderNavPage = async (_props: _NavProps, _withHead: boolean): Promise<void> => {
+      const _renderNavPage = async (_props: _NavProps, _withHead: boolean, _animate: boolean = false): Promise<void> => {
         _navProps = _props;
         if (_withHead) {
       ${applyRouteMetadataHeadSnippet}
         }
+        const _doNavRender = async (): Promise<void> => {
       ${onRouteChangeRenderSnippet}
+        };
+        if (_animate) {
+          const _ptHost = (typeof document !== "undefined" ? document.querySelector("#" + containerId) : null) as HTMLElement | null;
+          if (_ptHost) {
+            await _dwebWithPageTransition(_ptHost, _pageTransitionRaw, _doNavRender, match);
+          } else {
+            await _doNavRender();
+          }
+        } else {
+          await _doNavRender();
+        }
       };
       if (_samePageHashOnly) {
         // 同 pathname+search：再点当前菜单或仅 hash 变化。
         // 不要用空的 params/query 重挂，否则 load 数据丢失，
         // DataPanel 会把空 data 当成首屏种子且不再请求列表。
+        _dwebReleasePageBackground();
         return;
       }
       if (_reservedOrInvalid) {
-        await _renderNavPage(_navProps, false);
+        await _renderNavPage(_navProps, false, false);
         return;
       }
-      /** 阶段 1：路由 chunk 就绪即切换页面，router.navigate 不再等待 __data */
-      await _renderNavPage(_navProps, false);
+      /** 阶段 1：路由 chunk 就绪即切换并播放页面过渡；阶段 2 补数据不再动画 */
+      await _renderNavPage(_navProps, false, true);
       /** 阶段 2：后台拉 __data；快速连点时用 nav seq 丢弃过期响应 */
       const _navSeqCapture = _navSeq;
       void (async (): Promise<void> => {
         try {
       ${deferredNavFetchDataSnippet}
           if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
-          await _renderNavPage(_fullNavProps, true);
+          await _renderNavPage(_fullNavProps, true, false);
         } catch (_navDataErr) {
           if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
           if (_win.__DWEB_DEBUG__) console.warn("[dweb] deferred __data fetch failed:", _navDataErr);
@@ -1550,6 +2178,7 @@ export async function setupHydrationRouterAndHmr(opts: {
   } + ":", error);
       unmountPrevious();
       await renderError(containerId, error);
+      _dwebReleasePageBackground();
     }
   });
   // 等 hydrate（或决定不 hydrate）以及 onRouteChange 就绪后再拦截链接。
@@ -1601,6 +2230,7 @@ ${initAppLayoutsAndHydrateBody}
     }
     try {
       const module = await loadPageModule(match.route.component) as Record<string, unknown>;
+      _dwebPrevPagePt = (module as Record<string, unknown>)?.transition ?? (module as Record<string, unknown>)?.pageTransition;
       if (myToken !== _dwebRcrCoalesceToken) return;
       if (!module) {
         if (RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
@@ -1644,7 +2274,13 @@ ${
   else if (!_viewReactiveRoot) await renderCurrentRoute();
 `
       : ""
-  }  return { renderCurrentRoute, router };
+  }  // 首屏就绪后再并发预加载其他路由页面模块（render.preload；默认关闭）
+  {
+    const _pp = (typeof _win.location !== "undefined" && _win.location?.pathname) ? _win.location.pathname : "/";
+    const _pm = router.match(_pp);
+    _dwebScheduleRoutePreload(_pm && _pm.route ? _pm.route.component : null);
+  }
+  return { renderCurrentRoute, router };
 }
 `;
 }

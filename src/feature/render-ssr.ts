@@ -54,6 +54,13 @@ import {
   wrapInlineClientBootstrapScript,
 } from "./render-utils.ts";
 import {
+  normalizePageTransition,
+  type PageTransitionConfig,
+} from "./page-transition.ts";
+import { isCsrLoadingEnabled } from "./loading-special.ts";
+import { serializeCsrPreloadConfig } from "./csr-route-preload.ts";
+import { collectLayoutPathsForRoute } from "./nested-special.ts";
+import {
   appendUpgradePromptBootstrap,
   htmlDocumentCacheControlHeaders,
 } from "./upgrade-prompt.ts";
@@ -163,8 +170,11 @@ export function createRendererSSR(
 
       // 并行加载页面、App 与布局链（支持嵌套布局：从根到当前路径的 _layout）
       const appPath = router.getSpecialFile("_app");
-      const layoutPaths = router.getLayoutPathsForPath?.(match.route.path) ??
-        [];
+      const layoutPaths = (
+        typeof router.getLayoutPathsForPath === "function"
+          ? router.getLayoutPathsForPath(match.route.path)
+          : collectLayoutPathsForRoute(routesDirPath, match.route)
+      ) ?? [];
       const loadOpts = {
         cssCollector,
         logger: container.has("logger") ? getLogger(container) : undefined,
@@ -388,6 +398,30 @@ export function createRendererSSR(
           `globalThis.__DWEB_CONTAINER_ID__ = "${containerId}";`,
         );
         bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "ssr";`);
+        bootstrapStatements.push(
+          `globalThis.__DWEB_LOADING__ = ${
+            isCsrLoadingEnabled(resolvedConfig)
+          };`,
+        );
+        bootstrapStatements.push(
+          `globalThis.__DWEB_PRELOAD__ = ${
+            serializeJsonForInlineScript(
+              serializeCsrPreloadConfig(resolvedConfig),
+            )
+          };`,
+        );
+        bootstrapStatements.push(
+          `globalThis.__DWEB_TRANSITION__ = ${
+            serializeJsonForInlineScript(
+              normalizePageTransition(
+                (resolvedConfig.render as
+                  | { transition?: PageTransitionConfig }
+                  | undefined)
+                  ?.transition,
+              ),
+            )
+          };`,
+        );
         if (mismatchMode) {
           bootstrapStatements.push(
             `globalThis.__DWEB_MISMATCH_MODE__ = ${

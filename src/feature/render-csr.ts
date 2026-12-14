@@ -8,8 +8,10 @@
  *
  * CSR 工作流程：
  * 1. 服务端用 _app.tsx 渲染 HTML 外壳（含 loading 占位）
- * 2. 客户端加载 _client.js
- * 3. 客户端脚本根据路由渲染页面
+ * 2. 若存在 routes/_loading 或目录级 routes/<dir>/_loading，就近覆盖内置 loading
+ *    （全屏 overlay + 壳内占位；客户端切页同样使用）
+ * 3. 客户端加载 _client.js
+ * 4. 客户端脚本根据路由渲染页面；就绪后 __DWEB_ON_READY__ 淡出 overlay
  */
 
 import { resolveMetadata } from "@dreamer/render";
@@ -38,6 +40,20 @@ import {
   serializeJsonForInlineScript,
 } from "../utils/security.ts";
 import { loadRouteModule } from "./load-route-module.ts";
+import { collectLayoutPathsForRoute } from "./nested-special.ts";
+import {
+  buildCsrLoadingOverlayHtml,
+  CSR_LOADING_STYLES,
+  isCsrLoadingEnabled,
+  loadingHtmlToOverlayInner,
+  loadLoadingSpecialComponent,
+  routeRelativeHintFromMatch,
+} from "./loading-special.ts";
+import { serializeCsrPreloadConfig } from "./csr-route-preload.ts";
+import {
+  normalizePageTransition,
+  type PageTransitionConfig,
+} from "./page-transition.ts";
 import { tryRenderErrorSpecialPage } from "./error-special.ts";
 import {
   collectClientRoutes,
@@ -135,29 +151,24 @@ export function createRendererCSR(
     routerConfig.routesDir ?? "./src/routes",
   );
   const clientRoutes = collectClientRoutes(router, routesDirPath);
+  /** render.loading (default false): #dweb-loading-overlay and _loading files. */
+  const loadingEnabled = isCsrLoadingEnabled(config);
+  const preloadConfig = serializeCsrPreloadConfig(config);
 
   /** 根据 engine 选择 createElement（仅 React/Preact 使用） */
   const createElement = engine === "react"
     ? createElementReact
     : createElementPreact;
   /** className (React) vs class (Preact/View) */
-  const classProp = engine === "react" ? "className" : "class";
 
-  /** loading 占位组件（React/Preact） */
-  function LoadingPlaceholderReactPreact() {
-    return createElement(
-      "div",
-      { [classProp]: "dweb-loading" },
-      createElement("div", { [classProp]: "dweb-spinner" }),
-    );
+  /** CSR shell page slot stays empty. The visible loading is #dweb-loading-overlay. */
+  function EmptyPageSlotReactPreact() {
+    return createElement("div", null);
   }
 
-  /** loading 占位组件（View 引擎，供 SSR 传入 renderSSR；children 放在 props 中） */
-  function LoadingPlaceholderView() {
-    return viewJsx("div", {
-      class: "dweb-loading",
-      children: viewJsx("div", { class: "dweb-spinner" }),
-    });
+  /** View engine empty page slot for the CSR shell. */
+  function EmptyPageSlotView() {
+    return viewJsx("div", {});
   }
 
   return async (_ctx: unknown, match: RouteMatch): Promise<Response | null> => {
@@ -170,8 +181,11 @@ export function createRendererCSR(
         path?: string;
       };
       const appPath = router.getSpecialFile("_app");
-      const layoutPaths = router.getLayoutPathsForPath?.(match.route.path) ??
-        [];
+      const layoutPaths = (
+        typeof router.getLayoutPathsForPath === "function"
+          ? router.getLayoutPathsForPath(match.route.path)
+          : collectLayoutPathsForRoute(routesDirPath, match.route)
+      ) ?? [];
       const loadOpts = {
         logger: container.has("logger") ? getLogger(container) : undefined,
         engine: renderConfig.engine,
@@ -185,6 +199,33 @@ export function createRendererCSR(
       }
 
       if (!AppComponent) {
+        const routeHintFb = routeRelativeHintFromMatch(
+          match as { route?: { file?: string; fullPath?: string } },
+          routesDirPath,
+        );
+        let fallbackOverlayInner: string | undefined;
+        const fallbackLoading = loadingEnabled
+          ? await loadLoadingSpecialComponent({
+            routesDirPath,
+            routeRelativeFile: routeHintFb,
+            engine: engine as "react" | "preact" | "view",
+            logger: loadOpts.logger,
+          })
+          : undefined;
+        if (fallbackLoading) {
+          try {
+            const overlayResult = await renderService.renderSSR({
+              engine,
+              component: fallbackLoading,
+              props: {},
+            });
+            fallbackOverlayInner = loadingHtmlToOverlayInner(
+              overlayResult.html,
+            );
+          } catch {
+            fallbackOverlayInner = undefined;
+          }
+        }
         return new Response(
           ensureHtmlDoctype(generateFallbackCSRHtml(
             csrOptions,
@@ -192,6 +233,7 @@ export function createRendererCSR(
             engine,
             routerDebug,
             config,
+            fallbackOverlayInner,
           )),
           {
             status: 200,
@@ -361,9 +403,24 @@ export function createRendererCSR(
         }
       }
 
-      const LoadingPlaceholder = engine === "view"
-        ? LoadingPlaceholderView
-        : LoadingPlaceholderReactPreact;
+      const routeHint = routeRelativeHintFromMatch(
+        match as {
+          route?: { file?: string; fullPath?: string; component?: string };
+        },
+        routesDirPath,
+      );
+      const customLoadingComponent = loadingEnabled
+        ? await loadLoadingSpecialComponent({
+          routesDirPath,
+          routeRelativeFile: routeHint,
+          engine: engine as "react" | "preact" | "view",
+          logger: loadOpts.logger,
+        })
+        : undefined;
+
+      const PageSlot = engine === "view"
+        ? EmptyPageSlotView
+        : EmptyPageSlotReactPreact;
 
       const layouts: Array<
         { component: unknown; props?: Record<string, unknown> }
@@ -381,12 +438,27 @@ export function createRendererCSR(
 
       const result = await renderService.renderSSR({
         engine,
-        component: LoadingPlaceholder,
+        component: PageSlot,
         props: {},
         layouts,
       });
 
       let html = result.html;
+
+      // Fullscreen overlay: nearest _loading SSR fragment, else built-in spinner
+      let overlayInnerHtml: string | undefined;
+      if (customLoadingComponent) {
+        try {
+          const overlayResult = await renderService.renderSSR({
+            engine,
+            component: customLoadingComponent,
+            props: {},
+          });
+          overlayInnerHtml = loadingHtmlToOverlayInner(overlayResult.html);
+        } catch {
+          overlayInnerHtml = undefined;
+        }
+      }
 
       // 强制要求 _app 必须渲染挂载容器，未找到则抛错（不自动注入）
       const containerId = csrOptions.containerId ?? "app";
@@ -396,15 +468,12 @@ export function createRendererCSR(
         );
       }
 
-      // 关键 CSS 放 head 最前，避免闪白；body 背景兜底
-      const loadingStyles = `<style id="dweb-loading-styles">
-#dweb-loading-overlay{position:fixed;inset:0;z-index:99999;display:flex;justify-content:center;align-items:center;background:#f9fafb;font-family:system-ui,sans-serif;transition:opacity .15s ease-out}
-#dweb-loading-overlay.dweb-loading-done{opacity:0;pointer-events:none}
-.dweb-spinner{width:40px;height:40px;border:3px solid #e5e7eb;border-top:3px solid #3b82f6;border-radius:50%;animation:dweb-spin .8s linear infinite}
-@keyframes dweb-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-</style>`;
-      const overlayHtml =
-        `<div id="dweb-loading-overlay" aria-hidden="true"><div class="dweb-spinner"></div></div>`;
+      // 关键 CSS 放 head 最前；_loading 可替换 overlay 内容
+      const loadingStyles = loadingEnabled ? CSR_LOADING_STYLES : "";
+      const overlayHtml = loadingEnabled
+        ? buildCsrLoadingOverlayHtml(overlayInnerHtml)
+        : "";
+
       const isDevCsr = getEnv("RUNTIME_ENV") === "dev";
       const debugRender = renderConfig.debug === true;
       const bootstrapStatements: string[] = [];
@@ -430,6 +499,24 @@ export function createRendererCSR(
         bootstrapStatements.push("globalThis.VIEW_DEV = true;");
       }
       bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "csr";`);
+      bootstrapStatements.push(
+        `globalThis.__DWEB_LOADING__ = ${loadingEnabled};`,
+        `globalThis.__DWEB_PRELOAD__ = ${
+          serializeJsonForInlineScript(preloadConfig)
+        };`,
+      );
+      bootstrapStatements.push(
+        `globalThis.__DWEB_TRANSITION__ = ${
+          serializeJsonForInlineScript(
+            normalizePageTransition(
+              (config.render as
+                | { transition?: PageTransitionConfig }
+                | undefined)
+                ?.transition,
+            ),
+          )
+        };`,
+      );
       bootstrapStatements.push(
         `globalThis.__DWEB_ROUTES__ = ${
           serializeJsonForInlineScript(clientRoutes)
@@ -516,16 +603,16 @@ function generateFallbackCSRHtml(
   engine: "react" | "preact" | "view",
   routerDebug: boolean,
   config: AppConfig,
+  overlayInnerHtml?: string,
 ): string {
   const { clientScript, containerId, title, headTags, bodyTags } = options;
-  const loadingStyles = `<style id="dweb-loading-styles">
-#dweb-loading-overlay{position:fixed;inset:0;z-index:99999;display:flex;justify-content:center;align-items:center;background:#f9fafb;font-family:system-ui,sans-serif;transition:opacity .15s ease-out}
-#dweb-loading-overlay.dweb-loading-done{opacity:0;pointer-events:none}
-.dweb-spinner{width:40px;height:40px;border:3px solid #e5e7eb;border-top:3px solid #3b82f6;border-radius:50%;animation:dweb-spin .8s linear infinite}
-@keyframes dweb-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-</style>`;
-  const overlayHtml =
-    `<div id="dweb-loading-overlay" aria-hidden="true"><div class="dweb-spinner"></div></div>`;
+  const loadingEnabled = isCsrLoadingEnabled(config);
+  const preloadConfig = serializeCsrPreloadConfig(config);
+  const loadingStyles = loadingEnabled ? CSR_LOADING_STYLES : "";
+  const overlayHtml = loadingEnabled
+    ? buildCsrLoadingOverlayHtml(overlayInnerHtml)
+    : "";
+
   const isDev = getEnv("RUNTIME_ENV") === "dev";
   const bootstrapStatements: string[] = [];
   if (routerDebug) {
@@ -534,6 +621,22 @@ function generateFallbackCSRHtml(
     );
   }
   bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "csr";`);
+  bootstrapStatements.push(`globalThis.__DWEB_LOADING__ = ${loadingEnabled};`);
+  bootstrapStatements.push(
+    `globalThis.__DWEB_PRELOAD__ = ${
+      serializeJsonForInlineScript(preloadConfig)
+    };`,
+  );
+  bootstrapStatements.push(
+    `globalThis.__DWEB_TRANSITION__ = ${
+      serializeJsonForInlineScript(
+        normalizePageTransition(
+          (config.render as { transition?: PageTransitionConfig } | undefined)
+            ?.transition,
+        ),
+      )
+    };`,
+  );
   bootstrapStatements.push(
     `globalThis.__DWEB_ROUTES__ = ${serializeJsonForInlineScript(routes)};`,
   );
