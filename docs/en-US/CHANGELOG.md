@@ -8,6 +8,29 @@ and this project adheres to
 
 ---
 
+## [3.14.1] - 2026-12-14
+
+### Fixed
+
+- **Plugin page JSON loaded as JavaScript**: a plugin page import of a `.json`
+  file was treated as JavaScript and failed to parse. `.json` now uses the JSON
+  loader, and source rewrites are skipped for JSON.
+- **Configured language applied too late**: the merged app `language` is applied
+  before startup logs and client generation. If `language` is not set, the
+  system locale is used. An unsupported value falls back to `en-US`. The
+  framework locale is also passed to the server.
+
+### Changed
+
+- **init Tailwind CSS**: generated Tailwind CSS now includes a comment that
+  `dark` applies only under the `.dark` class, and
+  `@custom-variant dark (&:where(.dark, .dark *));`. The comment is written in
+  the project language.
+- **init templates and generated client comments**: these comments follow the
+  configured language.
+- **Dependencies**: `@dreamer/plugins` is raised to `^1.3.0`, and
+  `@dreamer/middlewares` to `^1.1.2`.
+
 ## [3.14.0] - 2026-12-14
 
 ### Added

@@ -6,14 +6,24 @@
 
 | Item             | Value                                                                                                                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.14.0                                                                                                                                                                                                          |
+| Framework        | 3.14.1                                                                                                                                                                                                          |
 | Test framework   | @dreamer/test@^1.2.5                                                                                                                                                                                            |
 | Test date        | 2026-12-13 (Asia/Shanghai)                                                                                                                                                                                      |
-| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI status for this release is recorded in the v3.14.0 section below. Historical sections below keep earlier version and CI records. |
+| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI status for this release is recorded in the v3.14.1 section below. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.14.1 release check (2026-12-14)
+
+Release 3.14.1 loads plugin-page JSON as JSON, applies the configured language
+before startup logs and client generation, adds the Tailwind dark custom variant
+in init, and localizes init templates and generated client comments. Official
+GitHub Actions CI on `dev` for commit `069bd379` was green in all 9 jobs before
+the release (https://github.com/shuliangfu/dweb/actions/runs/49300902603). Tests
+were not re-run locally for this release; the local full-suite counts below are
+unchanged from earlier versions.
 
 ### v3.14.0 release check (2026-12-14)
 

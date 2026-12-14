@@ -7,6 +7,25 @@
 
 ---
 
+## [3.14.1] - 2026-12-14
+
+### 修复
+
+- **插件页面的 JSON 被当成 JavaScript**：插件页面导入 `.json` 时按 JavaScript
+  解析，会报错。现在 `.json` 按 JSON 加载，并且不对 JSON 内容做源码改写。
+- **配置的语言生效过晚**：合并后的应用 `language` 会在启动日志和客户端生成之前
+  生效。未配置时跟随系统语言；配置了但不支持时回退 `en-US`。框架语言也会传给
+  server。
+
+### 变更
+
+- **init 的 Tailwind CSS**：生成的 Tailwind CSS 增加注释，说明 dark 只在 `.dark`
+  类下生效，并加入 `@custom-variant dark (&:where(.dark, .dark *));`。
+  注释按项目语言写出。
+- **init 模板和生成的客户端注释**：这些注释跟随配置的语言。
+- **依赖**：`@dreamer/plugins` 升到 `^1.3.0`，`@dreamer/middlewares` 升到
+  `^1.1.2`。
+
 ## [3.14.0] - 2026-12-14
 
 ### 新增
