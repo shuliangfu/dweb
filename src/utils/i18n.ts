@@ -187,7 +187,7 @@ async function initDwebI18n(): Promise<void> {
   dwebI18n = i18n;
 
   setDwebErrorTranslator((key, params) => {
-    return $tr(key, params, effectiveLocale);
+    return $tr(key, params);
   });
 }
 
@@ -202,6 +202,38 @@ await initDwebI18n();
  *
  * @param locale - 语言代码，如 zh-CN、en-US；传 undefined/null 可清除 pending，不改变已初始化的实例
  */
+
+/** 当前框架 locale。 */
+export function getDwebLocale(): string {
+  return dwebI18n?.getLocale() ?? DEFAULT_LOCALE;
+}
+
+/**
+ * 应用合并后的 language。
+ * 写了受支持的 language 就用它；没写则读系统语言（LANGUAGE / LC_ALL / LANG），再回退 en-US。
+ * 写了但不支持时回退 en-US，与启动时解析规则一致。
+ */
+export function applyConfiguredLanguage(
+  language: string | undefined | null,
+): string {
+  let locale: string;
+  if (language) {
+    locale = SUPPORTED_LOCALES.includes(
+        language as (typeof SUPPORTED_LOCALES)[number],
+      )
+      ? language
+      : DEFAULT_LOCALE;
+  } else {
+    locale = detectLocale() ?? DEFAULT_LOCALE;
+  }
+  if (dwebI18n) {
+    dwebI18n.setLocale(locale);
+  } else {
+    pendingLocale = locale;
+  }
+  return locale;
+}
+
 export function setDwebLocale(locale: string | undefined | null): void {
   const v = locale ?? null;
   if (dwebI18n) {

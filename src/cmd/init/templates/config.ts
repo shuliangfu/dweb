@@ -102,7 +102,7 @@ ${extraAvailableConfigBlock("multiConsole")}
       return `/**
  * ${$tr("init.comments.appConfig", { appName })}
  * ${$tr("init.comments.commonFieldsMerged")}
- * Production: securityHeaders / cors allowlist / rateLimit — see PRODUCTION_CHECKLIST
+ * ${$tr("init.comments.productionSecurityChecklist")}
  */
 import type { AppConfig } from "@dreamer/dweb";
 
@@ -186,18 +186,18 @@ ${extraConfigFields("logger", "    ")}
     // },
 ${extraConfigFields("buildDevCache", "    ")}
   },
-  // Production defaults (non-dev): securityHeaders + rateLimit + compression ON.
-  // Escape: securityHeaders: false, rateLimit: false, compression: false
-  // Session: set cookie.secret (>=32 chars) in production; CSRF auto-on (csrf: false to opt out)
-  // Opt-in: cors allowlist (never cors: true in prod), upload: { requireAuth: true }
+  // ${$tr("init.comments.productionDefaultsOn")}
+  // ${$tr("init.comments.productionDefaultsEscape")}
+  // ${$tr("init.comments.productionDefaultsSession")}
+  // ${$tr("init.comments.productionDefaultsOptIn")}
   // cors: {
   //   origin: ["https://app.example.com"],
   //   credentials: true,
   // },
-  // csrf: false, // opt out if session is on but you have a pure API
+  // csrf: false, // ${$tr("init.comments.csrfOptOutPureApi")}
   // upload: {
   //   localDir: "./uploads",
-  //   requireAuth: false, // demo only; prod: authenticate
+  //   requireAuth: false, // ${$tr("init.comments.uploadDemoAuthHint")}
   // },
   // rateLimit: {
   //   windowMs: 60_000,

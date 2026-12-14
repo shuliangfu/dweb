@@ -13,6 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "@dreamer/test";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { esbuild } from "@dreamer/esbuild";
 import { createPluginPageUrlPlugin } from "../../src/feature/plugin-page-url-plugin.ts";
 
 type ResolveArgs = {
@@ -114,7 +115,7 @@ describe("plugin-page-url-plugin", () => {
   });
 
   const remote = "https://example.test/@dreamer/plugins/page.tsx";
-  const { resolve, load } = attachPlugin([remote]);
+  const { resolve } = attachPlugin([remote]);
 
   it("应忽略 css 的 http 解析", async () => {
     expect(await resolve({ path: "https://example.test/a.css" }))
@@ -270,6 +271,73 @@ describe("plugin-page-url-plugin", () => {
           expect(result.loader).toBe("tsx");
           expect(typeof result.contents).toBe("string");
           expect(result.contents.length).toBeGreaterThan(0);
+        } finally {
+          await server.close();
+        }
+      },
+    );
+  });
+
+  describe("json imports", () => {
+    let tmp: string;
+
+    beforeAll(async () => {
+      tmp = await makeTempDir({ prefix: "dweb-plugin-page-json-" });
+      await writeTextFile(
+        join(tmp, "en-US.json"),
+        '{\n  "plugins": {\n    "hello": "Hello"\n  }\n}\n',
+      );
+    });
+
+    afterAll(async () => {
+      await remove(tmp, { recursive: true });
+    });
+
+    it("应从 file: URL 读取 JSON 并使用 json loader", async () => {
+      const href = pathToFileURL(join(tmp, "en-US.json")).href;
+      const { load: loadFile } = attachPlugin([]);
+      const result = await loadFile({ path: href }) as {
+        contents: string;
+        loader: string;
+      };
+      expect(result.loader).toBe("json");
+      expect(JSON.parse(result.contents).plugins.hello).toBe("Hello");
+    });
+
+    it.skipIf(
+      !IS_DENO,
+      "插件页相对导入的 JSON 应能打进客户端 bundle",
+      async () => {
+        const page =
+          'import enUS from "./en-US.json" with { type: "json" };\nexport default function Page() { return enUS.plugins.hello; }\n';
+        const json = '{\n  "plugins": {\n    "hello": "Hello"\n  }\n}\n';
+        const server = await serveHttp((req) => {
+          const path = new URL(req.url).pathname;
+          if (path.endsWith("/page.ts")) {
+            return new Response(page, { status: 200 });
+          }
+          if (path.endsWith("/en-US.json")) {
+            return new Response(json, { status: 200 });
+          }
+          return new Response("nope", { status: 404 });
+        });
+        try {
+          const url = server.origin + "/plugin/page.ts";
+          const result = await esbuild.build({
+            stdin: {
+              contents: 'import Page from "' + url +
+                '";\nconsole.log(Page());\n',
+              resolveDir: tmp,
+              loader: "ts",
+            },
+            bundle: true,
+            write: false,
+            format: "esm",
+            logLevel: "silent",
+            plugins: [createPluginPageUrlPlugin([url])] as never,
+          });
+          expect(result.errors.length).toBe(0);
+          expect(result.outputFiles?.[0]?.text).toContain("Hello");
         } finally {
           await server.close();
         }

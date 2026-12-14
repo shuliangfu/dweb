@@ -50,7 +50,7 @@ import {
 import { getClientOutputDir } from "../utils/build-dirs.ts";
 import { setCacheOptions } from "../utils/constants.ts";
 import { DwebErrorCode, throwDwebError } from "../utils/errors.ts";
-import { $tr } from "../utils/i18n.ts";
+import { $tr, applyConfiguredLanguage } from "../utils/i18n.ts";
 import { getLogger, initializeLogger } from "../utils/logger.ts";
 import {
   clientRouteComponentKey,
@@ -401,6 +401,10 @@ export class App extends EventEmitter implements IApp {
     // 深度合并用户提供的配置（入口文件配置优先级最高）
     // 使用深度合并，对 plugins 和 middlewares 数组进行特殊处理
     const mergedConfig = deepMergeConfig(loadedConfig, config) as AppConfig;
+    // 当前应用合并后的 language 优先；未配置时跟随系统语言。须在启动日志和客户端生成之前生效。
+    mergedConfig.language = applyConfiguredLanguage(
+      mergedConfig.language,
+    ) as AppConfig["language"];
 
     // console：即使 common 泄漏了 server/render，也不得 listen / 构建客户端
     if (wantConsole || isConsoleKind(mergedConfig)) {

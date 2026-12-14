@@ -144,21 +144,21 @@ export function generateStaticClientEntry(
   _hmrCssEntries: Array<{ url: string; styleId: string }>,
 ): string {
   return `/**
- * @generated-scaffold by @dreamer/dweb (only written when the file is missing)
+ * ${$tr("generatedClient.c156")}
  *
- * 本文件存在后不会被框架覆盖，可手动编辑业务钩子。
- * AI: 可改本文件；勿改同目录 "_client.dep.tsx"（每次构建／启动会重生，DO NOT EDIT）。
+ ${$tr("generatedClient.c120")}
+ ${$tr("generatedClient.c058")}
  *
- * 从 _client.dep.tsx 导入 initApp；在 .then((app) => { ... }) 中可直接使用 app。
- * - i18n：i18n.onChange(() => app.renderCurrentRoute())
- * - 路由拦截：app.router.beforeRoute((to, from) => { ... })、app.router.afterRoute((to, from) => { ... })
+ ${$tr("generatedClient.c041")}
+ ${$tr("generatedClient.c157")}
+ ${$tr("generatedClient.c011")}
  */
 
 import { initApp } from "./${CLIENT_DEP_FILENAME}";
 
 initApp()
   .then((app) => {
-    // 获取当前路由（两种方式任选其一）
+    ${$tr("generatedClient.c125")}
     const pathname = globalThis.location?.pathname || "/";
     const currentRoute = app.router.getCurrentRoute?.() ??
       app.router.match(pathname);
@@ -170,16 +170,16 @@ initApp()
       // );
     }
 
-    // 路由前置守卫（拦截）：在导航前执行，返回 false 阻止导航，返回 string 重定向到该路径
+    ${$tr("generatedClient.c077")}
     app.router.beforeRoute((_to, _from) => {
-      // 示例：需要登录的页面重定向到登录
+      ${$tr("generatedClient.c126")}
       // if (to?.route.meta?.requiresAuth && !isLoggedIn()) return "/login";
-      // 示例：阻止访问某路径
+      ${$tr("generatedClient.c127")}
       // if (to?.route.component === "admin") return false;
-      return true; // allow
+      return true; // ${$tr("generatedClient.c139")}
     });
 
-    // 路由后置守卫：导航完成后执行（可做埋点、日志等）
+    ${$tr("generatedClient.c119")}
     app.router.afterRoute((to, _from) => {
       if (to) {
         // console.log(${

@@ -66,7 +66,7 @@ export function getAppTsx(opts: InitOptions): string {
   /** View 引擎 JSX 推荐使用 class；Preact/React 使用 className */
   const attr = opts.engine === "view" ? "class" : "className";
   return `/**
- * App root component
+ * ${$tr("init.comments.appRootComponent")}
  */
 
 ${propsSnippet}
@@ -376,7 +376,7 @@ interface UserProps {
   };
 }
 
-/** Mock user data */
+/** ${$tr("init.comments.mockUserData")} */
 const users: Record<string, { name: string; email: string; role: string }> = {
   "1": { name: "${
     $tr("init.template.user1Name")

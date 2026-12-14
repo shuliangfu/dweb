@@ -349,7 +349,7 @@ ${commentedBuildDevCacheBlock()}
   //   credentials: true,
   // },
   /** ${$tr("init.comments.csrfDesc")} */
-  // csrf: false, // opt out if session is on but you have a pure API
+  // csrf: false, // ${$tr("init.comments.csrfOptOutPureApi")}
   /** ${$tr("init.comments.uploadDesc")} */
   // upload: {
   //   /** ${$tr("init.comments.uploadLocalDirDesc")} */
@@ -600,7 +600,7 @@ ${extraConfigFields("loggerFull", "    ")}
   //   max: 120,
   // },
   /** ${$tr("init.comments.csrfDesc")} */
-  // csrf: false, // opt out if session is on but you have a pure API
+  // csrf: false, // ${$tr("init.comments.csrfOptOutPureApi")}
   /** ${$tr("init.comments.uploadDesc")} */
   // upload: {
   //   /** ${$tr("init.comments.uploadRequireAuthDesc")} */
@@ -940,7 +940,7 @@ ${extraConfigFields("loggerFull", "    ")}
   /** ${$tr("init.comments.rateLimitDesc")} */
   // rateLimit: true,
   /** ${$tr("init.comments.csrfDesc")} */
-  // csrf: false, // opt out if session is on but you have a pure API
+  // csrf: false, // ${$tr("init.comments.csrfOptOutPureApi")}
   /** ${$tr("init.comments.uploadDesc")} */
   // upload: {
   //   /** ${$tr("init.comments.uploadRequireAuthDesc")} */

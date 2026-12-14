@@ -33,11 +33,12 @@ function isHttpUrl(path: string): boolean {
   return /^https?:\/\//i.test(path);
 }
 
-function loaderFor(url: string): "tsx" | "ts" | "jsx" | "js" {
+function loaderFor(url: string): "tsx" | "ts" | "jsx" | "js" | "json" {
   const path = (url.split("?")[0] ?? url).toLowerCase();
   if (path.endsWith(".tsx")) return "tsx";
   if (path.endsWith(".jsx")) return "jsx";
   if (path.endsWith(".ts") || path.endsWith(".mts")) return "ts";
+  if (path.endsWith(".json")) return "json";
   return "js";
 }
 
@@ -178,14 +179,19 @@ export function createPluginPageUrlPlugin(
             };
           }
         }
-        contents = rewriteRemotePluginSource(contents);
+        const loader = loaderFor(loadPath);
+        // JSON is data, not module source: skip source rewrites.
+        if (loader !== "json") contents = rewriteRemotePluginSource(contents);
         if (
-          isInStripSet(args.path, stripSet) ||
-          isInStripSet(loadPath, stripSet)
+          loader !== "json" &&
+          (
+            isInStripSet(args.path, stripSet) ||
+            isInStripSet(loadPath, stripSet)
+          )
         ) {
           contents = stripLoadExport(contents);
         }
-        return { contents, loader: loaderFor(loadPath) };
+        return { contents, loader };
       });
     },
   };

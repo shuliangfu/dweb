@@ -19,7 +19,7 @@ import {
 } from "../core/runtime-adapter.ts";
 import { type AppConfig, isApiKind } from "../types/app.ts";
 import { createCoalescedAsyncRunner } from "../utils/coalesce-async.ts";
-import { $tr } from "../utils/i18n.ts";
+import { $tr, getDwebLocale } from "../utils/i18n.ts";
 import { getLogger } from "../utils/logger.ts";
 import { resolveRouterRoutesDirPath } from "../utils/path.ts";
 import { importLater } from "../utils/import-later.ts";
@@ -236,8 +236,13 @@ export function initializeServer(
     );
   };
 
+  const frameworkLocale = getDwebLocale();
+  const serverLang = frameworkLocale === "zh-CN" || frameworkLocale === "zh-TW"
+    ? "zh-CN"
+    : "en-US";
   const server = new Server({
     mode,
+    lang: serverLang,
     port: serverConfig.port || 8000,
     host, // @dreamer/server 使用 host
     logger,

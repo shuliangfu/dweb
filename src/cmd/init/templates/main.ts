@@ -33,12 +33,12 @@ function buildMainTsBody(opts: InitOptions, appName?: string): string {
 ${commentLine}
  * ${$tr("init.comments.consoleEntryHint")}
  *
- * Middleware order (outer → inner):
- * 1. console/middlewares/*.ts (filename sort)
- * 2. config.middlewares (main.ts + main.dev.ts / main.prod.ts + entry config)
- * 3. app.use() in this file
- * 4. routes/…/_middleware.ts (root → command directory)
- * 5. route module before → action → after
+ * ${$tr("init.comments.consoleMiddlewareOrderTitle")}
+ * ${$tr("init.comments.consoleMiddlewareOrder1")}
+ * ${$tr("init.comments.consoleMiddlewareOrder2")}
+ * ${$tr("init.comments.consoleMiddlewareOrder3")}
+ * ${$tr("init.comments.consoleMiddlewareOrder4")}
+ * ${$tr("init.comments.consoleMiddlewareOrder5")}
  */
 
 import { App } from "@dreamer/dweb";
