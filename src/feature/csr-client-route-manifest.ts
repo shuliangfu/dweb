@@ -22,6 +22,10 @@ import {
   getPluginPageRoutes,
   isRemotePluginModuleSpecifier,
 } from "./plugin-page-routes.ts";
+import {
+  collectLayoutKeysForRoute,
+  warmNestedSpecialCache,
+} from "./nested-special.ts";
 
 /** 路由组件信息 */
 export interface RouteComponentInfo {
@@ -308,9 +312,10 @@ export async function getRouteLayoutKeys(routesDirPath: string): Promise<{
 }> {
   const router = createRouter({ routesDir: routesDirPath });
   await router.scan();
+  warmNestedSpecialCache(routesDirPath);
   const routeLayoutKeys: Record<string, string[]> = {};
   for (const r of router.getRoutes()) {
-    routeLayoutKeys[r.path] = router.getLayoutKeysForPath(r.path);
+    routeLayoutKeys[r.path] = collectLayoutKeysForRoute(routesDirPath, r);
   }
   const hasLayout = Object.values(routeLayoutKeys).some((arr) =>
     arr.length > 0
@@ -385,8 +390,10 @@ export function collectRouteClientManifestFromRouter(
   const routeLayoutKeys: Record<string, string[]> = {};
   const extRe = /\.(tsx|jsx)$/;
   for (const route of router.getRoutes?.() ?? []) {
-    routeLayoutKeys[route.path] = router.getLayoutKeysForPath?.(route.path) ??
-      [];
+    routeLayoutKeys[route.path] = collectLayoutKeysForRoute(
+      routesDirPath,
+      route,
+    );
     const raw = route.fullPath || route.file || "";
     if (
       route.isApi ||
@@ -439,6 +446,7 @@ export async function getRouteClientManifest(
 ): Promise<RouteClientManifest> {
   const freshRouter = createRouter({ routesDir: routesDirPath });
   await freshRouter.scan();
+  warmNestedSpecialCache(routesDirPath);
   const scanned = collectRouteClientManifestFromRouter(
     freshRouter,
     routesDirPath,

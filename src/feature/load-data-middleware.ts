@@ -33,6 +33,7 @@ import { resolveRouterRoutesDirPath } from "../utils/path.ts";
 import { sanitizeRequestParams } from "../utils/sanitize.ts";
 import { createJsonErrorBody } from "../utils/security.ts";
 import { loadRouteModule } from "./load-route-module.ts";
+import { collectLayoutPathsForRoute } from "./nested-special.ts";
 import { isRemotePluginModuleSpecifier } from "./plugin-page-routes.ts";
 
 /** `/__data` JSON 响应公共头：禁止缓存 load 个性化数据 */
@@ -206,9 +207,11 @@ export function createLoadDataMiddleware(
       });
 
       // 客户端导航时也返回 layoutData：对该路径的 layout 链执行 load，与首屏行为一致
-      const layoutPaths =
-        (router as { getLayoutPathsForPath?(path: string): string[] })
-          .getLayoutPathsForPath?.(match.route.path) ?? [];
+      const layoutPaths = (
+        typeof router.getLayoutPathsForPath === "function"
+          ? router.getLayoutPathsForPath(match.route.path)
+          : collectLayoutPathsForRoute(routesDirPath, match.route)
+      ) ?? [];
       const layoutPropsList: Array<Record<string, unknown>> = [];
       if (layoutPaths.length > 0) {
         const layoutModulesRaw = await Promise.all(

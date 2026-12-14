@@ -64,6 +64,7 @@ async function loadNestedRouteMiddlewares(
   router: Router,
   pathname: string,
 ): Promise<RouteMiddlewareFn[]> {
+  // router@1.2.4+ caches middleware chains at scan; prefer API over disk walk
   const middlewarePaths = router.getMiddlewarePathsForPath(pathname);
   const middlewares: RouteMiddlewareFn[] = [];
 

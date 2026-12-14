@@ -19,6 +19,7 @@ import { pluginEvents, type RouteDefinition } from "../core/plugin-events.ts";
 import { applyOnRoutePageDefinitions } from "./plugin-page-routes.ts";
 import type { AppConfig } from "../types/app.ts";
 import { resolveRouterRoutesDirPath } from "../utils/path.ts";
+import { warmNestedSpecialCache } from "./nested-special.ts";
 
 /**
  * 初始化路由系统
@@ -57,6 +58,7 @@ export async function initializeRouter(
 
   // 扫描路由文件
   await router.scan();
+  warmNestedSpecialCache(routesDirAbs);
 
   // 将扫描结果交给 onRoute。插件可追加带 meta.fullPath 的页面路由；
   // 这些页面由 applyOnRoutePageDefinitions 挂到 Router 上（匹配、getRoutes、CSR）。
