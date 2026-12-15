@@ -1,6 +1,5 @@
 # Deno 相关
 .deno/
-deno.lock
 *.so
 *.dylib
 *.dll
