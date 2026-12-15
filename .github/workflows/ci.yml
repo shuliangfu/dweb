@@ -40,7 +40,7 @@ jobs:
         run: deno cache src/cli.ts src/setup.ts 2>/dev/null || true
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install --with-deps chromium
+        run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -65,7 +65,7 @@ jobs:
         run: deno cache src/cli.ts src/setup.ts 2>/dev/null || true
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -94,7 +94,7 @@ jobs:
         run: deno cache src/cli.ts src/setup.ts
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -120,7 +120,7 @@ jobs:
 
       # Use bunx (not npx): after bun install, npx fails with "playwright: not found" on all OS.
       - name: Install Playwright Chromium
-        run: bunx playwright@1.59.1 install --with-deps chromium
+        run: bunx playwright@1.66.0 install --with-deps chromium
 
       # unit、integration、e2e 分开跑，避免 integration 结束时触发 cleanupSuiteBrowser 导致 "browser close timeout"
       - name: Test (Bun) unit
@@ -153,7 +153,7 @@ jobs:
         run: bun install
 
       - name: Install Playwright Chromium
-        run: bunx playwright@1.59.1 install chromium
+        run: bunx playwright@1.66.0 install chromium
 
       # unit、integration、e2e 分开跑，避免 integration 结束时触发 cleanupSuiteBrowser 导致 "browser close timeout"
       - name: Test (Bun, macOS) unit
@@ -206,7 +206,7 @@ jobs:
         run: npm install
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install --with-deps chromium
+        run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Test (Node, Linux) unit
         run: npm run test:node
@@ -234,7 +234,7 @@ jobs:
         run: npm install
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node, macOS) unit
         run: npm run test:node
@@ -262,7 +262,7 @@ jobs:
         uses: browser-actions/setup-chrome@v1
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node, Windows) unit
         run: npm run test:node
