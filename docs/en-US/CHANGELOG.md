@@ -8,6 +8,29 @@ and this project adheres to
 
 ---
 
+## [3.15.0] - 2026-12-15
+
+### Added
+
+- **init generates `deploy.sh`**: creating a project writes the deploy script
+  without comments. Its output follows the current dweb language. The script is
+  not written on Windows.
+- **init generates `README.md`**: startup and deployment notes, in Chinese and
+  English only. The notes say the default `expose` does not publish a host port.
+  For direct host access, change `expose` to `ports`. A published host port
+  cannot be used with a rolling upgrade.
+- **init adds `@dreamer/storage`**: generated `deno.json`, and `package.json`
+  for Bun and Node, include this dependency. The version is the latest on JSR.
+
+### Changed
+
+- **init `docker-compose.yml` uses rolling upgrades**: no fixed
+  `container_name`, `ports` is replaced by `expose`, `stop_grace_period` is 15
+  seconds, and the health check reads both `/proc/net/tcp` and
+  `/proc/net/tcp6`. The single-app service is named `app`.
+- **`deno.lock` is committed**: the repository `.gitignore` and the init
+  `.gitignore` template no longer ignore `deno.lock`.
+
 ## [3.14.2] - 2026-12-15
 
 ### Fixed
