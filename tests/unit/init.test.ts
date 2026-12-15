@@ -481,6 +481,7 @@ describe("init (cmd/init.ts)", () => {
         render: "1.0.0",
         router: "1.0.0",
         plugins: "1.0.0",
+        storage: "1.1.0",
         view: "1.0.0",
       },
     );

@@ -146,6 +146,7 @@ export async function fetchDreamerVersions(
   render: string;
   router: string;
   plugins: string;
+  storage: string;
   view: string;
 }> {
   if (useBeta) {
@@ -154,22 +155,26 @@ export async function fetchDreamerVersions(
       renderBeta,
       routerBeta,
       pluginsBeta,
+      storageBeta,
       viewBeta,
       dwebStable,
       renderStable,
       routerStable,
       pluginsStable,
+      storageStable,
       viewStable,
     ] = await Promise.all([
       fetchJsrLatestVersion("@dreamer/dweb", true),
       fetchJsrLatestVersion("@dreamer/render", true),
       fetchJsrLatestVersion("@dreamer/router", true),
       fetchJsrLatestVersion("@dreamer/plugins", true),
+      fetchJsrLatestVersion("@dreamer/storage", true),
       fetchJsrLatestVersion("@dreamer/view", true),
       fetchJsrLatestVersion("@dreamer/dweb", false),
       fetchJsrLatestVersion("@dreamer/render", false),
       fetchJsrLatestVersion("@dreamer/router", false),
       fetchJsrLatestVersion("@dreamer/plugins", false),
+      fetchJsrLatestVersion("@dreamer/storage", false),
       fetchJsrLatestVersion("@dreamer/view", false),
     ]);
     // 取 beta 与 stable 中较新的版本（如 v1.0.1 > v1.0.0-beta.10 则用 v1.0.1）
@@ -178,6 +183,7 @@ export async function fetchDreamerVersions(
       render: pickNewer(renderBeta, renderStable) ?? "1.5.0",
       router: pickNewer(routerBeta, routerStable) ?? "1.2.1",
       plugins: pickNewer(pluginsBeta, pluginsStable) ?? "1.2.0",
+      storage: pickNewer(storageBeta, storageStable) ?? "1.1.0",
       view: pickNewer(viewBeta, viewStable) ?? "3.0.0",
     };
   }
@@ -188,12 +194,14 @@ export async function fetchDreamerVersions(
     renderVersion,
     routerVersion,
     pluginsVersion,
+    storageVersion,
     viewVersion,
   ] = await Promise.all([
     fetchJsrLatestVersion("@dreamer/dweb", false),
     fetchJsrLatestVersion("@dreamer/render", false),
     fetchJsrLatestVersion("@dreamer/router", false),
     fetchJsrLatestVersion("@dreamer/plugins", false),
+    fetchJsrLatestVersion("@dreamer/storage", false),
     fetchJsrLatestVersion("@dreamer/view", false),
   ]);
   return {
@@ -201,6 +209,7 @@ export async function fetchDreamerVersions(
     render: renderVersion ?? "1.5.0",
     router: routerVersion ?? "1.2.1",
     plugins: pluginsVersion ?? "1.2.0",
+    storage: storageVersion ?? "1.1.0",
     view: viewVersion ?? "3.0.0",
   };
 }

@@ -45,6 +45,7 @@ function getDependenciesBlock(opts: InitOptions, jsr: JsrVersions): string {
     `    "@dreamer/render": "npm:@jsr/dreamer__render@^${jsr.render}"`,
     `    "@dreamer/router": "npm:@jsr/dreamer__router@^${jsr.router}"`,
     `    "@dreamer/test": "npm:@jsr/dreamer__test@^${DREAMER_TEST_VERSION}"`,
+    `    "@dreamer/storage": "npm:@jsr/dreamer__storage@^${jsr.storage}"`,
     ...(hasStyleAssets
       ? [`    "@dreamer/plugins": "npm:@jsr/dreamer__plugins@^${jsr.plugins}"`]
       : []),

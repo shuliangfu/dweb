@@ -3,15 +3,12 @@
  */
 
 import { $tr, getJsxImportSource } from "../helpers.ts";
+import { getDeployShSource } from "./deploy-source.ts";
 import type { InitOptions } from "../types.ts";
 
-/** 部署脚本：构建后使用 docker compose 启动 */
+/** 部署脚本：按 dweb 当前语言生成，不含注释 */
 export function getDeploySh(): string {
-  return `#!/bin/sh
-set -e
-dweb-cli build
-docker compose up -d
-`;
+  return getDeployShSource();
 }
 
 /** init 创建项目时写入的默认 favicon（与 examples/view-csr/basic/assets/favicon.svg 一致） */
