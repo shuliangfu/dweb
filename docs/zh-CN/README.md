@@ -2199,24 +2199,24 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.14.1] - 2026-12-14
+### [3.14.2] - 2026-12-15
 
 ### 修复
 
-- **插件页面的 JSON 被当成 JavaScript**：插件页面导入 `.json` 时按 JavaScript
-  解析，会报错。现在 `.json` 按 JSON 加载，并且不对 JSON 内容做源码改写。
-- **配置的语言生效过晚**：合并后的应用 `language` 会在启动日志和客户端生成之前
-  生效。未配置时跟随系统语言；配置了但不支持时回退 `en-US`。框架语言也会传给
-  server。
+- **客户端切页的 loading 关闭时机**：点击链接开始切换页面时显示 loading。
+  当前路由已有 `/__data` 缓存时，先渲染缓存数据并立即关闭 loading；没有缓存时，
+  等到 `/__data` 返回并完成渲染后再关闭。再次点击当前页，或只改 hash，不闪 loading。
+- **自定义 `_loading` 导致生成的客户端脚本无法构建**：非 view 引擎挂载自定义
+  loading 时含有 `await`，但函数不是 async。现已改为 async。
 
 ### 变更
 
-- **init 的 Tailwind CSS**：生成的 Tailwind CSS 增加注释，说明 dark 只在 `.dark`
-  类下生效，并加入 `@custom-variant dark (&:where(.dark, .dark *));`。
-  注释按项目语言写出。
-- **init 模板和生成的客户端注释**：这些注释跟随配置的语言。
-- **依赖**：`@dreamer/plugins` 升到 `^1.3.0`，`@dreamer/middlewares` 升到
-  `^1.1.2`。
+- **`/__data` 按路由缓存**：客户端导航的 `/__data` 结果用 `@dreamer/storage`
+  的 localStorage 保存，键按当前路由的 pathname 和 search 区分。再次进入同一路由时
+  先显示缓存数据，新的 `/__data` 返回后再替换为新数据并更新缓存。
+- **依赖**：`@dreamer/middlewares` 升到 `^1.1.3`，`@dreamer/test` 升到 `^1.2.6`，
+  Playwright 升到 `1.66.0`，`cssnano` 升到 `^10.1.1`，
+  `preact-render-to-string` 升到 `6.8.4`，`chart.js` 升到 `4.6.3`。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

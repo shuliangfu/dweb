@@ -2146,28 +2146,28 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.14.1] - 2026-12-14
+### [3.14.2] - 2026-12-15
 
 ### Fixed
 
-- **Plugin page JSON loaded as JavaScript**: a plugin page import of a `.json`
-  file was treated as JavaScript and failed to parse. `.json` now uses the JSON
-  loader, and source rewrites are skipped for JSON.
-- **Configured language applied too late**: the merged app `language` is applied
-  before startup logs and client generation. If `language` is not set, the
-  system locale is used. An unsupported value falls back to `en-US`. The
-  framework locale is also passed to the server.
+- **Loading close timing on client navigation**: loading is shown when a link
+  starts a page switch. If the current route already has cached `/__data`, the
+  cached data is rendered and loading closes immediately. If there is no cache,
+  loading stays until `/__data` returns and the page is rendered. Clicking the
+  current page again, or changing only the hash, does not flash loading.
+- **Custom `_loading` broke the generated client script**: mounting a custom
+  loading view on a non-view engine used `await` in a function that was not
+  async. That mount is now async.
 
 ### Changed
 
-- **init Tailwind CSS**: generated Tailwind CSS now includes a comment that
-  `dark` applies only under the `.dark` class, and
-  `@custom-variant dark (&:where(.dark, .dark *));`. The comment is written in
-  the project language.
-- **init templates and generated client comments**: these comments follow the
-  configured language.
-- **Dependencies**: `@dreamer/plugins` is raised to `^1.3.0`, and
-  `@dreamer/middlewares` to `^1.1.2`.
+- **`/__data` cached by route**: client navigation stores the `/__data` result
+  in localStorage through `@dreamer/storage`, keyed by the current route's
+  pathname and search. Returning to the same route shows the cached data first,
+  then replaces it with the fresh `/__data` result and updates the cache.
+- **Dependencies**: `@dreamer/middlewares` is raised to `^1.1.3`,
+  `@dreamer/test` to `^1.2.6`, Playwright to `1.66.0`, `cssnano` to `^10.1.1`,
+  `preact-render-to-string` to `6.8.4`, and `chart.js` to `4.6.3`.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

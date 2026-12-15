@@ -7,6 +7,25 @@
 
 ---
 
+## [3.14.2] - 2026-12-15
+
+### 修复
+
+- **客户端切页的 loading 关闭时机**：点击链接开始切换页面时显示 loading。
+  当前路由已有 `/__data` 缓存时，先渲染缓存数据并立即关闭 loading；没有缓存时，
+  等到 `/__data` 返回并完成渲染后再关闭。再次点击当前页，或只改 hash，不闪 loading。
+- **自定义 `_loading` 导致生成的客户端脚本无法构建**：非 view 引擎挂载自定义
+  loading 时含有 `await`，但函数不是 async。现已改为 async。
+
+### 变更
+
+- **`/__data` 按路由缓存**：客户端导航的 `/__data` 结果用 `@dreamer/storage`
+  的 localStorage 保存，键按当前路由的 pathname 和 search 区分。再次进入同一路由时
+  先显示缓存数据，新的 `/__data` 返回后再替换为新数据并更新缓存。
+- **依赖**：`@dreamer/middlewares` 升到 `^1.1.3`，`@dreamer/test` 升到 `^1.2.6`，
+  Playwright 升到 `1.66.0`，`cssnano` 升到 `^10.1.1`，
+  `preact-render-to-string` 升到 `6.8.4`，`chart.js` 升到 `4.6.3`。
+
 ## [3.14.1] - 2026-12-14
 
 ### 修复
