@@ -402,19 +402,64 @@ function _dwebEnsureLoadingStyles(): void {
   s.textContent = "#dweb-loading-overlay{position:fixed;inset:0;z-index:99999;display:flex;justify-content:center;align-items:center;background:transparent;font-family:system-ui,sans-serif;transition:opacity .15s ease-out}#dweb-loading-overlay.dweb-loading-done{opacity:0;pointer-events:none}.dweb-spinner{width:40px;height:40px;border:3px solid #e5e7eb;border-top:3px solid #3b82f6;border-radius:50%;animation:dweb-spin .8s linear infinite}@keyframes dweb-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}";
   document.head.appendChild(s);
 }
-function _dwebHideRouteLoading(): void {
+function _dwebHideRouteLoading(force?: boolean): void {
+  if (_dwebLoadingHoldUntilData && force !== true) return;
+  _dwebLoadingHoldUntilData = false;
+  _dwebPtLoadingToken++;
   if (_dwebLoadingUnmount) {
     try { _dwebLoadingUnmount(); } catch { /* ignore */ }
     _dwebLoadingUnmount = null;
   }
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("dweb-loading-overlay");
+  if (!el) return;
+  el.style.pointerEvents = "none";
+  el.setAttribute("aria-hidden", "true");
+  el.classList.add("dweb-loading-done");
+  let done = false;
+  const finish = (): void => {
+    if (done) return;
+    done = true;
+    if (el.isConnected) el.remove();
+  };
+  el.addEventListener("transitionend", finish, { once: true });
+  if (typeof setTimeout === "function") setTimeout(finish, 200);
+  else finish();
+}
+function _dwebFinishRouteLoading(): void {
+  if (_dwebLoadingHoldUntilData) return;
+  _dwebHideRouteLoading(true);
+  try { (globalThis as DwebGlobal).__DWEB_ON_READY__?.(); } catch { /* ignore */ }
 }
 let _dwebPtLoadingToken = 0;
 let _dwebPtAnimActive = false;
+let _dwebLoadingHoldUntilData = false;
+const _dwebDataStore = new BrowserStorage({ adapter: "localStorage" });
+const _DWEB_DATA_CACHE_PREFIX = "dweb:__data:";
+type _DwebCachedNavProps = {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  layoutData?: unknown[];
+  data?: unknown;
+  metadata?: Record<string, unknown>;
+  metadataTagsHtml?: string;
+  metadataTitleHtml?: string;
+};
+async function _dwebReadDataCache(routeKey: string): Promise<_DwebCachedNavProps | null> {
+  try {
+    const v = await _dwebDataStore.get<_DwebCachedNavProps>(_DWEB_DATA_CACHE_PREFIX + routeKey);
+    if (v && typeof v === "object") return v;
+  } catch { /* ignore quota / private mode */ }
+  return null;
+}
+async function _dwebWriteDataCache(routeKey: string, props: _DwebCachedNavProps): Promise<void> {
+  try {
+    await _dwebDataStore.set(_DWEB_DATA_CACHE_PREFIX + routeKey, props);
+  } catch { /* ignore quota / private mode */ }
+}
+
 function _dwebPtSuppressLoading(): void {
-  _dwebPtLoadingToken++;
   _dwebPtAnimActive = true;
-  const el = typeof document !== "undefined" ? document.getElementById("dweb-loading-overlay") : null;
-  if (el) el.remove();
 }
 function _dwebPtReleaseLoading(): void {
   _dwebPtAnimActive = false;
@@ -424,6 +469,20 @@ const _dwebLoadingEnabledBuilt = ${loadingEnabled ? "true" : "false"};
 function _dwebIsLoadingEnabled(): boolean {
   const flag = typeof globalThis !== "undefined" ? (globalThis as DwebGlobal).__DWEB_LOADING__ : undefined;
   return typeof flag === "boolean" ? flag : _dwebLoadingEnabledBuilt;
+}
+let _dwebLoadingModulesPreloaded = false;
+const _dwebLoadingModuleCache: Record<string, Record<string, unknown>> = {};
+function _dwebPreloadLoadingModules(): void {
+  if (_dwebLoadingModulesPreloaded) return;
+  if (!_dwebIsLoadingEnabled()) return;
+  _dwebLoadingModulesPreloaded = true;
+  const keys = Array.from(new Set(Object.values(ROUTE_LOADING_KEYS).filter(Boolean)));
+  for (let i = 0; i < keys.length; i++) {
+    const _lk = keys[i];
+    void import("./routes/" + _lk + ".tsx").then((mod) => {
+      _dwebLoadingModuleCache[_lk] = mod as Record<string, unknown>;
+    }).catch(() => {});
+  }
 }
 /** ${$tr("generatedClient.c142")} */
 const _dwebPreloadConfigBuilt = ${preloadConfigJson} as {
@@ -634,51 +693,70 @@ function _dwebScheduleRoutePreload(currentComponent?: string | null): void {
   if (typeof setTimeout === "function") setTimeout(run, 0);
   else run();
 }
-async function _dwebShowRouteLoading(match: { route?: { path?: string } } | null): Promise<void> {
-  if (typeof document === "undefined" || !match) return;
-  if (!_dwebIsLoadingEnabled()) return;
-  if (_dwebPtAnimActive) return;
-  const _ptToken = _dwebPtLoadingToken;
-  _dwebEnsureLoadingStyles();
-  let el = document.getElementById("dweb-loading-overlay");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "dweb-loading-overlay";
-    el.setAttribute("aria-hidden", "true");
-    document.body.appendChild(el);
-  } else {
-    el.classList.remove("dweb-loading-done");
-  }
-  if (_dwebLoadingUnmount) {
-    try { _dwebLoadingUnmount(); } catch { /* ignore */ }
-    _dwebLoadingUnmount = null;
-  }
-  const pathKey = match.route?.path ?? "";
-  const key = ROUTE_LOADING_KEYS[pathKey] || ROUTE_LOADING_KEYS["/"] || "";
-  // ${$tr("generatedClient.c147")}
-  if (!key) {
+async function _dwebMountLoadingContent(_key: string, el: HTMLElement, mod: Record<string, unknown>): Promise<void> {
+  const C = mod?.default ?? mod?.Loading;
+  if (!C) {
     el.innerHTML = '<div class="dweb-spinner"></div>';
     return;
   }
-  try {
-    const mod = await import("./routes/" + key + ".tsx") as Record<string, unknown>;
-    if (_ptToken !== _dwebPtLoadingToken) {
-      el.remove();
-      return;
-    }
-    const C = mod?.default ?? mod?.Loading;
-    if (!C) {
-      el.innerHTML = '<div class="dweb-spinner"></div>';
-      return;
-    }
-    el.innerHTML = "";
-    ${
+  el.innerHTML = "";
+  ${
     isViewEngine
       ? `_dwebLoadingUnmount = mount(() => () => (typeof C === "function" ? (C as (p: Record<string, unknown>) => unknown)({}) : C), el);`
       : `const _lr = await renderCSR({ engine, component: C, container: "#dweb-loading-overlay", props: {}, debug: false });
     _dwebLoadingUnmount = _lr?.unmount ?? null;`
   }
+}
+async function _dwebShowRouteLoading(match: { route?: { path?: string } } | null): Promise<void> {
+  if (typeof document === "undefined" || !match) return;
+  if (!_dwebIsLoadingEnabled()) return;
+  const _ptToken = ++_dwebPtLoadingToken;
+  _dwebEnsureLoadingStyles();
+  const pathKey = match.route?.path ?? "";
+  const key = ROUTE_LOADING_KEYS[pathKey] || ROUTE_LOADING_KEYS["/"] || "";
+  // ${$tr("generatedClient.c147")}
+  const ensureEl = (): HTMLElement => {
+    let el = document.getElementById("dweb-loading-overlay") as HTMLElement | null;
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "dweb-loading-overlay";
+      el.setAttribute("aria-hidden", "true");
+      document.body.appendChild(el);
+    } else {
+      el.classList.remove("dweb-loading-done");
+      el.style.pointerEvents = "";
+    }
+    if (_dwebLoadingUnmount) {
+      try { _dwebLoadingUnmount(); } catch { /* ignore */ }
+      _dwebLoadingUnmount = null;
+    }
+    return el;
+  };
+  if (!key) {
+    const el = ensureEl();
+    el.innerHTML = '<div class="dweb-spinner"></div>';
+    return;
+  }
+  try {
+    let mod = _dwebLoadingModuleCache[key];
+    if (!mod) {
+      mod = await import("./routes/" + key + ".tsx") as Record<string, unknown>;
+      if (_ptToken !== _dwebPtLoadingToken) return;
+      _dwebLoadingModuleCache[key] = mod;
+    }
+    if (_ptToken !== _dwebPtLoadingToken) return;
+    const el = ensureEl();
+    await _dwebMountLoadingContent(key, el, mod);
+    if (_ptToken !== _dwebPtLoadingToken) {
+      if (_dwebLoadingUnmount) {
+        try { _dwebLoadingUnmount(); } catch { /* ignore */ }
+        _dwebLoadingUnmount = null;
+      }
+      if (el.isConnected) el.remove();
+    }
   } catch {
+    if (_ptToken !== _dwebPtLoadingToken) return;
+    const el = ensureEl();
     el.innerHTML = '<div class="dweb-spinner"></div>';
   }
 }
@@ -1177,7 +1255,7 @@ function _dwebClsOnHistoryChange(): void {
        */
       const _nextViewRoot: _ViewStateRoot = { page: PageComponent, routeComponent: match.route.component, props: _pageProps, layouts: skipLayouts ? [] : _layoutsNav, skipLayouts };
       if (_isSameViewStateRoot(getViewState(), _nextViewRoot)) {
-        _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();
+        _dwebReleasePageBackground(); _dwebFinishRouteLoading();
         return;
       }
       ${$tr("generatedClient.c040")}
@@ -1186,7 +1264,7 @@ function _dwebClsOnHistoryChange(): void {
       if (!_viewReactiveRoot) {
         _viewEnsureReactiveRoot(containerId);
       }
-      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`
+      _dwebReleasePageBackground(); _dwebFinishRouteLoading();`
     : `${onRouteChangeMergeLayoutSnippet}
       RENDER_STATE.lastLayouts = skipLayouts ? [] : _layoutsNav;
       unmountPrevious();
@@ -1202,7 +1280,7 @@ function _dwebClsOnHistoryChange(): void {
         debug: !!(_win.__DWEB_DEBUG__),
       });
       RENDER_STATE.lastUnmount = csrResult?.unmount ?? null;
-      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`;
+      _dwebReleasePageBackground(); _dwebFinishRouteLoading();`;
 
   /**
    * CSR `renderCurrentRoute`：首屏有服务端注入的 `__DATA__` 时用其 `page`/`layoutData`（按 `pathname`
@@ -1251,7 +1329,7 @@ function _dwebClsOnHistoryChange(): void {
       if (_isSameViewStateRoot(getViewState(), _rcrNext)) {
         if (!_viewReactiveRoot) {
           _viewEnsureReactiveRoot(containerId);
-          _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
+          _dwebFinishRouteLoading();
         }
         return;
       }
@@ -1260,13 +1338,13 @@ function _dwebClsOnHistoryChange(): void {
       if (!_viewReactiveRoot && RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
       if (!_viewReactiveRoot) {
         _viewEnsureReactiveRoot(containerId);
-        _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
+        _dwebFinishRouteLoading();
       } else {
         if (typeof queueMicrotask === "function") {
-          queueMicrotask(() => { _viewEnsureReactiveRoot(containerId); _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.(); });
+          queueMicrotask(() => { _viewEnsureReactiveRoot(containerId); _dwebFinishRouteLoading(); });
         } else {
           _viewEnsureReactiveRoot(containerId);
-          _dwebHideRouteLoading(); _win.__DWEB_ON_READY__?.();
+          _dwebFinishRouteLoading();
         }
       }`
     : `if (RENDER_STATE.lastUnmount) { RENDER_STATE.lastUnmount(); RENDER_STATE.lastUnmount = null; }
@@ -1285,7 +1363,7 @@ function _dwebClsOnHistoryChange(): void {
         debug: !!(_win.__DWEB_DEBUG__),
       });
       RENDER_STATE.lastUnmount = csrResult?.unmount ?? null;
-      _dwebReleasePageBackground(); _dwebHideRouteLoading(); (g as DwebGlobal).__DWEB_ON_READY__?.();`;
+      _dwebReleasePageBackground(); _dwebFinishRouteLoading();`;
 
   /** initApp 内 layouts 加载后至 setupHydration 前：View Hybrid 预合并 layoutData，消除 viewState 初始 layouts=[] 与 hydrate 的 layouts.length 抖动 */
   const initAppLayoutsAndHydrateBody = isViewEngine
@@ -1332,6 +1410,7 @@ function _dwebClsOnHistoryChange(): void {
  */
 
 import { createRouter } from "@dreamer/router/client";
+import { BrowserStorage } from "@dreamer/storage/client";
 ${
     enableUpgradePrompt
       ? `import { startUpgradePrompt } from ${
@@ -2128,11 +2207,21 @@ export async function setupHydrationRouterAndHmr(opts: {
       if (_hydPath === _dataPath) return;
     }
     try {
-      void _dwebShowRouteLoading(match);
+      // Same pathname+search (re-click current menu / hash-only): do not flash loading.
+      const _showPath = (typeof _win.location !== "undefined" && _win.location.pathname) ? _win.location.pathname : "/";
+      const _showSearch = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
+      const _showPathAndSearch = _showPath + _showSearch;
+      const _skipLoadingSamePage = (typeof (g as DwebGlobal).__DWEB_LAST_PATHNAME__ === "string" && (g as DwebGlobal).__DWEB_LAST_PATHNAME__ === _showPathAndSearch);
+      if (!_skipLoadingSamePage) _dwebPreloadLoadingModules();
+      const _loadingShown = !_skipLoadingSamePage ? _dwebShowRouteLoading(match) : Promise.resolve();
+      // Await mount so overlay is visible before module/__data wait (custom-only; no default flash).
+      if (!_skipLoadingSamePage) await _loadingShown;
       ${deferredNavLoadModuleSnippet}
-      if (!module) { unmountPrevious(); await renderNotFound(containerId); _dwebReleasePageBackground(); return; }
+      if (!module) { _dwebLoadingHoldUntilData = false; unmountPrevious(); await renderNotFound(containerId); _dwebHideRouteLoading(true); _dwebReleasePageBackground(); return; }
       const PageComponent = module.default ?? module.Page;
-      if (!PageComponent) { unmountPrevious(); await renderNotFound(containerId); _dwebReleasePageBackground(); return; }
+      if (!PageComponent) { _dwebLoadingHoldUntilData = false; unmountPrevious(); await renderNotFound(containerId); _dwebHideRouteLoading(true); _dwebReleasePageBackground(); return; }
+      // Loading close depends on __data cache: hit closes after cache render; miss waits for __data+render.
+      void _loadingShown;
       const _destTransitionRaw = (module as Record<string, unknown>).transition ?? (module as Record<string, unknown>).pageTransition;
       // ${$tr("generatedClient.c138")}
       const _pageTransitionRaw = _destTransitionRaw != null ? _destTransitionRaw : _dwebPrevPagePt;
@@ -2166,39 +2255,73 @@ export async function setupHydrationRouterAndHmr(opts: {
         ${$tr("generatedClient.c108")}
         ${$tr("generatedClient.c109")}
         ${$tr("generatedClient.c111")}
+        _dwebLoadingHoldUntilData = false;
+        _dwebHideRouteLoading(true);
         _dwebReleasePageBackground();
         return;
       }
       if (_reservedOrInvalid) {
+        _dwebLoadingHoldUntilData = false;
         await _renderNavPage(_navProps, false, false);
         return;
       }
+      // Cache-aware __data: cache hit -> render cache + close loading; miss -> hold until __data + render.
       ${$tr("generatedClient.c092")}
-      await _renderNavPage(_navProps, false, true);
-      ${$tr("generatedClient.c096")}
       const _navSeqCapture = _navSeq;
-      void (async (): Promise<void> => {
+      const _cachedNavProps = (_spaDataMode && !_reservedOrInvalid)
+        ? await _dwebReadDataCache(_pathAndSearch)
+        : null;
+      if (_cachedNavProps) {
+        _dwebLoadingHoldUntilData = false;
+        await _renderNavPage({
+          ..._cachedNavProps,
+          params: _cachedNavProps.params || match.params || {},
+          query: _cachedNavProps.query || match.query || {},
+        }, true, true);
+        ${$tr("generatedClient.c096")}
+        void (async (): Promise<void> => {
+          try {
+      ${deferredNavFetchDataSnippet}
+            if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
+            await _dwebWriteDataCache(_pathAndSearch, _fullNavProps);
+            await _renderNavPage(_fullNavProps, true, false);
+          } catch (_navDataErr) {
+            if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
+            if (_win.__DWEB_DEBUG__) console.warn("[dweb] deferred __data fetch failed:", _navDataErr);
+          }
+        })();
+      } else {
+        _dwebLoadingHoldUntilData = true;
         try {
       ${deferredNavFetchDataSnippet}
           if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
-          await _renderNavPage(_fullNavProps, true, false);
+          if (_spaDataMode && !_reservedOrInvalid) {
+            await _dwebWriteDataCache(_pathAndSearch, _fullNavProps);
+          }
+          _dwebLoadingHoldUntilData = false;
+          await _renderNavPage(_fullNavProps, true, true);
         } catch (_navDataErr) {
           if (_navSeqCapture !== _DWEB_NAV_DATA_SEQ) return;
-          if (_win.__DWEB_DEBUG__) console.warn("[dweb] deferred __data fetch failed:", _navDataErr);
+          _dwebLoadingHoldUntilData = false;
+          if (_win.__DWEB_DEBUG__) console.warn("[dweb] __data fetch failed:", _navDataErr);
+          await _renderNavPage(_navProps, false, true);
         }
-      })();
+      }
     } catch (error) {
       console.error(${
     JSON.stringify($tr("client.pageLoadError"))
   } + ":", error);
       unmountPrevious();
       await renderError(containerId, error);
+      _dwebLoadingHoldUntilData = false;
+      _dwebHideRouteLoading(true);
       _dwebReleasePageBackground();
     }
   });
   ${$tr("generatedClient.c076")}
   ${$tr("generatedClient.c060")}
   ${$tr("generatedClient.c103")}
+  _dwebPreloadLoadingModules();
   router.start();
 }
 
