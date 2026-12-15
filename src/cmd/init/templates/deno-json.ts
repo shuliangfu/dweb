@@ -45,6 +45,7 @@ export function getDenoJson(
     `    "@dreamer/render": "${renderSpec}"`,
     `    "@dreamer/router": "${routerSpec}"`,
     `    "@dreamer/test": "jsr:@dreamer/test@^${DREAMER_TEST_VERSION}"`,
+    `    "@dreamer/storage": "jsr:@dreamer/storage@^${jsrVersions.storage}"`,
     ...(hasStyleAssets
       ? [`    "@dreamer/plugins": "jsr:@dreamer/plugins@^${pluginsVersion}"`]
       : []),

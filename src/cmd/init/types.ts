@@ -81,6 +81,8 @@ export interface JsrVersions {
   render: string;
   router: string;
   plugins: string;
+  /** @dreamer/storage 版本，init 从 JSR 取最新版，写入生成项目的依赖 */
+  storage: string;
   /** view 模板引擎版本（选择 view 引擎时用于 deno.json imports） */
   view: string;
 }

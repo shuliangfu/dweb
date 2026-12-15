@@ -19,10 +19,9 @@ function buildDockerService(options: {
   serviceName: string;
   port: number;
   command: string[];
-  containerName: string;
   runtime: Runtime;
 }): string {
-  const { serviceName, port, command, containerName, runtime } = options;
+  const { serviceName, port, command, runtime } = options;
   const portHex = portToHex(port);
   const volumesBlock = runtime === "deno"
     ? `    volumes:
@@ -35,17 +34,16 @@ function buildDockerService(options: {
       context: .
       dockerfile: Dockerfile
       target: base
-    container_name: ${containerName}
     restart: unless-stopped
-    stop_grace_period: 5s
+    stop_grace_period: 15s
     user: '0:0'
-    ports:
-      - '0.0.0.0:${port}:${port}'
+    expose:
+      - '${port}'
     command: ${JSON.stringify(command)}
 ${volumesBlock}
     healthcheck:
       # ${$tr("init.comments.dockerHealthcheckProcTcp", { port, portHex })}
-      test: ['CMD-SHELL', 'grep -q "${portHex}" /proc/net/tcp 2>/dev/null || exit 1']
+      test: ['CMD-SHELL', 'grep -q ":${portHex}" /proc/net/tcp /proc/net/tcp6 2>/dev/null || exit 1']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -83,7 +81,6 @@ export function getDockerComposeYml(opts: InitOptions): string {
   const apps = resolveApps(opts);
   const isMulti = opts.appMode === "multi" && apps.length > 0 &&
     (opts.appNames != null || opts.apps != null);
-  const projectName = opts.projectName;
   const httpApps = apps.filter((a) => a.kind === "web" || a.kind === "api");
 
   if (isMulti) {
@@ -105,7 +102,6 @@ services: {}
           serviceName: app.name,
           port,
           command,
-          containerName: `${projectName}-${app.name}`,
           runtime: opts.runtime,
         });
       })
@@ -134,12 +130,11 @@ services: {}
   }
 
   const serviceBlock = buildDockerService({
-    serviceName: projectName,
+    serviceName: "app",
     port: DEFAULT_PORT_BASE,
     command: opts.runtime === "bun"
       ? ["bun", "run", "dist/server.js"]
       : ["deno", "run", "-A", "dist/server.js"],
-    containerName: `${projectName}-app`,
     runtime: opts.runtime,
   });
 

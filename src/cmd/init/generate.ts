@@ -59,6 +59,7 @@ import {
 } from "./templates/api-routes.ts";
 import { listConsoleRouteFiles } from "./templates/console-routes.ts";
 import { getDockerComposeYml, getDockerfile } from "./templates/docker.ts";
+import { getReadmeMd } from "./templates/readme.ts";
 import {
   getDeploySh,
   getExampleTestTs,
@@ -294,6 +295,7 @@ export async function generate(opts: InitOptions): Promise<void> {
       render: "1.4.0",
       router: "1.2.1",
       plugins: "1.2.0",
+      storage: "1.1.0",
       view: FALLBACK_VIEW_VERSION,
     };
   }
@@ -390,6 +392,7 @@ export async function generate(opts: InitOptions): Promise<void> {
     join(targetDir, "docker-compose.yml"),
     getDockerComposeYml(opts),
   );
+  await writeTextFile(join(targetDir, "README.md"), getReadmeMd(opts));
   if (platform() !== "windows") {
     const deployShPath = join(targetDir, "deploy.sh");
     await writeTextFile(deployShPath, getDeploySh());
