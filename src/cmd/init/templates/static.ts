@@ -50,7 +50,6 @@ describe("example", () => {
 export function getGitignore(): string {
   return `# ${$tr("init.comments.gitignoreDeno")}
 .deno/
-deno.lock
 
 # ${$tr("init.comments.gitignoreDeps")}
 node_modules
