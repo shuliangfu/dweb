@@ -27,7 +27,7 @@ jobs:
     name: test-deno (ubuntu-24.04)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (Linux)
         run: sudo apt-get update && sudo apt-get install -y imagemagick
@@ -40,7 +40,8 @@ jobs:
         run: deno cache src/cli.ts src/setup.ts 2>/dev/null || true
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install --with-deps chromium
+        run: |
+          npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -52,7 +53,7 @@ jobs:
     name: test-deno (macos-latest)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (macOS)
         run: brew install imagemagick
@@ -65,7 +66,8 @@ jobs:
         run: deno cache src/cli.ts src/setup.ts 2>/dev/null || true
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install chromium
+        run: |
+          npx -y playwright@1.66.0 install chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -77,7 +79,7 @@ jobs:
     name: test-deno (windows-latest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (Windows)
         run: choco install imagemagick -y
@@ -88,13 +90,14 @@ jobs:
           deno-version: v2.9
 
       - name: Setup Chrome (for browser E2E tests)
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
 
       - name: Cache dependencies
         run: deno cache src/cli.ts src/setup.ts
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install chromium
+        run: |
+          npx -y playwright@1.66.0 install chromium
 
       - name: Check
         run: deno check src/ tests/
@@ -106,7 +109,7 @@ jobs:
     name: test-bun (ubuntu-24.04)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (Linux)
         run: sudo apt-get update && sudo apt-get install -y imagemagick
@@ -118,9 +121,10 @@ jobs:
       - name: Install dependencies (Bun)
         run: bun install
 
-      # Use bunx (not npx): after bun install, npx fails with "playwright: not found" on all OS.
       - name: Install Playwright Chromium
-        run: bunx playwright@1.66.0 install --with-deps chromium
+        run: |
+          # Use bunx (not npx): after bun install, npx fails with "playwright: not found" on all OS.
+          bunx playwright@1.66.0 install --with-deps chromium
 
       # unit、integration、e2e 分开跑，避免 integration 结束时触发 cleanupSuiteBrowser 导致 "browser close timeout"
       - name: Test (Bun) unit
@@ -140,7 +144,7 @@ jobs:
     name: test-bun (macos-latest)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (macOS)
         run: brew install imagemagick
@@ -153,7 +157,8 @@ jobs:
         run: bun install
 
       - name: Install Playwright Chromium
-        run: bunx playwright@1.66.0 install chromium
+        run: |
+          bunx playwright@1.66.0 install chromium
 
       # unit、integration、e2e 分开跑，避免 integration 结束时触发 cleanupSuiteBrowser 导致 "browser close timeout"
       - name: Test (Bun, macOS) unit
@@ -172,7 +177,7 @@ jobs:
     name: test-bun (windows-latest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -193,12 +198,12 @@ jobs:
     name: test-node (ubuntu-24.04)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (Linux)
         run: sudo apt-get update && sudo apt-get install -y imagemagick
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -206,7 +211,8 @@ jobs:
         run: npm install
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install --with-deps chromium
+        run: |
+          npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Test (Node, Linux) unit
         run: npm run test:node
@@ -221,12 +227,12 @@ jobs:
     name: test-node (macos-latest)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Install image dependencies (macOS)
         run: brew install imagemagick
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -234,7 +240,8 @@ jobs:
         run: npm install
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install chromium
+        run: |
+          npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node, macOS) unit
         run: npm run test:node
@@ -249,9 +256,9 @@ jobs:
     name: test-node (windows-latest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -259,10 +266,11 @@ jobs:
         run: npm install
 
       - name: Setup Chrome (for browser E2E tests)
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
 
       - name: Install Playwright Chromium
-        run: npx -y playwright@1.66.0 install chromium
+        run: |
+          npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node, Windows) unit
         run: npm run test:node
