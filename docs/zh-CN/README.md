@@ -2199,24 +2199,24 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.14.2] - 2026-12-15
+### [3.15.0] - 2026-12-15
 
-### 修复
+### 新增
 
-- **客户端切页的 loading 关闭时机**：点击链接开始切换页面时显示 loading。
-  当前路由已有 `/__data` 缓存时，先渲染缓存数据并立即关闭 loading；没有缓存时，
-  等到 `/__data` 返回并完成渲染后再关闭。再次点击当前页，或只改 hash，不闪 loading。
-- **自定义 `_loading` 导致生成的客户端脚本无法构建**：非 view 引擎挂载自定义
-  loading 时含有 `await`，但函数不是 async。现已改为 async。
+- **init 生成 `deploy.sh`**：创建项目时写入部署脚本，脚本不含注释，输出文字按
+  dweb 当前语言。Windows 上不生成该脚本。
+- **init 生成 `README.md`**：写入启动和部署说明，只提供中文和英文。文档说明
+  默认使用 `expose`，宿主机不能直接打开映射端口；若要直接访问，把 `expose`
+  改成 `ports`。映射宿主机端口后不能滚动升级。
+- **init 加入 `@dreamer/storage`**：生成的 `deno.json` 以及 Bun、Node 使用的
+  `package.json` 都会写入该依赖，版本从 JSR 获取最新版。
 
 ### 变更
 
-- **`/__data` 按路由缓存**：客户端导航的 `/__data` 结果用 `@dreamer/storage`
-  的 localStorage 保存，键按当前路由的 pathname 和 search 区分。再次进入同一路由时
-  先显示缓存数据，新的 `/__data` 返回后再替换为新数据并更新缓存。
-- **依赖**：`@dreamer/middlewares` 升到 `^1.1.3`，`@dreamer/test` 升到 `^1.2.6`，
-  Playwright 升到 `1.66.0`，`cssnano` 升到 `^10.1.1`，
-  `preact-render-to-string` 升到 `6.8.4`，`chart.js` 升到 `4.6.3`。
+- **init 的 `docker-compose.yml` 改为滚动升级**：不再写固定 `container_name`，
+  `ports` 改为 `expose`，`stop_grace_period` 改为 15 秒，健康检查同时查看
+  `/proc/net/tcp` 和 `/proc/net/tcp6`。单应用的服务名改为 `app`。
+- **提交 `deno.lock`**：仓库和 init 生成的 `.gitignore` 不再忽略 `deno.lock`。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

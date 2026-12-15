@@ -6,14 +6,25 @@
 
 | Item             | Value                                                                                                                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.14.2                                                                                                                                                                                                          |
+| Framework        | 3.15.0                                                                                                                                                                                                          |
 | Test framework   | @dreamer/test@^1.2.6                                                                                                                                                                                            |
 | Test date        | 2026-12-15 (Asia/Shanghai)                                                                                                                                                                                      |
-| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI status for this release is recorded in the v3.14.2 section below. Historical sections below keep earlier version and CI records. |
+| Test environment | Local macOS; Deno, Bun, and Node 22.23.5 all green. Official GitHub Actions CI status for this release is recorded in the v3.15.0 section below. Historical sections below keep earlier version and CI records. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.15.0 release check (2026-12-15)
+
+Release 3.15.0 makes init generate `deploy.sh` without comments, with output in
+the current dweb language, generate a Chinese and English startup and deployment
+`README.md`, switch the generated `docker-compose.yml` to rolling upgrades, name
+the single-app service `app`, add the latest `@dreamer/storage` to generated
+projects, and commit `deno.lock`. The user confirmed that CI for feature commit
+`82cebc88` was all green. Commit `01093f8f` then added `deno.lock`. Per the
+release rule, tests were not run again after the version bump, and tests were
+not re-run locally for this release.
 
 ### v3.14.2 release check (2026-12-15)
 

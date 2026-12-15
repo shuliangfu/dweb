@@ -2146,28 +2146,28 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.14.2] - 2026-12-15
+### [3.15.0] - 2026-12-15
 
-### Fixed
+### Added
 
-- **Loading close timing on client navigation**: loading is shown when a link
-  starts a page switch. If the current route already has cached `/__data`, the
-  cached data is rendered and loading closes immediately. If there is no cache,
-  loading stays until `/__data` returns and the page is rendered. Clicking the
-  current page again, or changing only the hash, does not flash loading.
-- **Custom `_loading` broke the generated client script**: mounting a custom
-  loading view on a non-view engine used `await` in a function that was not
-  async. That mount is now async.
+- **init generates `deploy.sh`**: creating a project writes the deploy script
+  without comments. Its output follows the current dweb language. The script is
+  not written on Windows.
+- **init generates `README.md`**: startup and deployment notes, in Chinese and
+  English only. The notes say the default `expose` does not publish a host port.
+  For direct host access, change `expose` to `ports`. A published host port
+  cannot be used with a rolling upgrade.
+- **init adds `@dreamer/storage`**: generated `deno.json`, and `package.json`
+  for Bun and Node, include this dependency. The version is the latest on JSR.
 
 ### Changed
 
-- **`/__data` cached by route**: client navigation stores the `/__data` result
-  in localStorage through `@dreamer/storage`, keyed by the current route's
-  pathname and search. Returning to the same route shows the cached data first,
-  then replaces it with the fresh `/__data` result and updates the cache.
-- **Dependencies**: `@dreamer/middlewares` is raised to `^1.1.3`,
-  `@dreamer/test` to `^1.2.6`, Playwright to `1.66.0`, `cssnano` to `^10.1.1`,
-  `preact-render-to-string` to `6.8.4`, and `chart.js` to `4.6.3`.
+- **init `docker-compose.yml` uses rolling upgrades**: no fixed
+  `container_name`, `ports` is replaced by `expose`, `stop_grace_period` is 15
+  seconds, and the health check reads both `/proc/net/tcp` and
+  `/proc/net/tcp6`. The single-app service is named `app`.
+- **`deno.lock` is committed**: the repository `.gitignore` and the init
+  `.gitignore` template no longer ignore `deno.lock`.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

@@ -7,6 +7,25 @@
 
 ---
 
+## [3.15.0] - 2026-12-15
+
+### 新增
+
+- **init 生成 `deploy.sh`**：创建项目时写入部署脚本，脚本不含注释，输出文字按
+  dweb 当前语言。Windows 上不生成该脚本。
+- **init 生成 `README.md`**：写入启动和部署说明，只提供中文和英文。文档说明
+  默认使用 `expose`，宿主机不能直接打开映射端口；若要直接访问，把 `expose`
+  改成 `ports`。映射宿主机端口后不能滚动升级。
+- **init 加入 `@dreamer/storage`**：生成的 `deno.json` 以及 Bun、Node 使用的
+  `package.json` 都会写入该依赖，版本从 JSR 获取最新版。
+
+### 变更
+
+- **init 的 `docker-compose.yml` 改为滚动升级**：不再写固定 `container_name`，
+  `ports` 改为 `expose`，`stop_grace_period` 改为 15 秒，健康检查同时查看
+  `/proc/net/tcp` 和 `/proc/net/tcp6`。单应用的服务名改为 `app`。
+- **提交 `deno.lock`**：仓库和 init 生成的 `.gitignore` 不再忽略 `deno.lock`。
+
 ## [3.14.2] - 2026-12-15
 
 ### 修复
