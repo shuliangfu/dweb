@@ -13,9 +13,8 @@ and this project adheres to
 ### Changed
 
 - **init deploy script synced**: generated `deploy.sh` upgrades a running
-  container when deploy state cannot be read, accepts compose interpolation
-  `${VAR:?}` and `${VAR?}`, and repairs a missing
-  `runtime/mediamtx/mediamtx.yml` before start.
+  container when deploy state cannot be read, and accepts compose interpolation
+  `${VAR:?}` and `${VAR?}`.
 - **test nginx sync is optional**: only when `SHARED_NGINX_CONF_DIR` is set
   does the script copy `runtime/deploy/nginx-test/<project>.conf` into that
   directory.
