@@ -8,6 +8,22 @@ and this project adheres to
 
 ---
 
+## [3.15.1] - 2026-12-17
+
+### Changed
+
+- **init deploy script synced**: generated `deploy.sh` upgrades a running
+  container when deploy state cannot be read, accepts compose interpolation
+  `${VAR:?}` and `${VAR?}`, and repairs a missing
+  `runtime/mediamtx/mediamtx.yml` before start.
+- **test nginx sync is optional**: only when `SHARED_NGINX_CONF_DIR` is set
+  does the script copy `runtime/deploy/nginx-test/<project>.conf` into that
+  directory.
+- **single-app names use the project name**: the compose service,
+  `container_name`, and `image` are the project name, so the container is not
+  `project-service-1` and the image is not `project-project`. `down all` and
+  `rmi all` also remove a locally built image that has an explicit name.
+
 ## [3.15.0] - 2026-12-15
 
 ### Added
