@@ -25,7 +25,8 @@ function buildDockerService(options: {
   imageName?: string;
   runtime: Runtime;
 }): string {
-  const { serviceName, port, command, containerName, imageName, runtime } = options;
+  const { serviceName, port, command, containerName, imageName, runtime } =
+    options;
   const portHex = portToHex(port);
   const volumesBlock = runtime === "deno"
     ? `    volumes:
@@ -36,9 +37,7 @@ function buildDockerService(options: {
   const containerNameLine = containerName
     ? `    container_name: ${containerName}\n`
     : "";
-  const imageNameLine = imageName
-    ? `    image: ${imageName}\n`
-    : "";
+  const imageNameLine = imageName ? `    image: ${imageName}\n` : "";
   return `  ${serviceName}:
     build:
       context: .

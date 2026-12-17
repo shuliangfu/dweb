@@ -2199,6 +2199,19 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
+### [3.15.1] - 2026-12-17
+
+### 变更
+
+- **init 同步部署脚本**：生成的 `deploy.sh` 在读不到部署状态时仍升级正在运行的
+  容器，识别 compose 插值 `${VAR:?}` 和 `${VAR?}`，并在启动前处理缺失的
+  `runtime/mediamtx/mediamtx.yml`。
+- **测试站 nginx 同步改为可选**：只有设置了 `SHARED_NGINX_CONF_DIR`，才把
+  `runtime/deploy/nginx-test/<项目名>.conf` 同步到该目录。
+- **单应用名称使用项目名**：compose 服务名、`container_name` 和 `image`
+  都使用项目名，容器不再是 `项目名-服务名-1`，镜像不再拼成 `项目名-项目名`。
+  `down all` 和 `rmi all` 也会删除这种写了名称的本地构建镜像。
+
 ### [3.15.0] - 2026-12-15
 
 ### 新增
