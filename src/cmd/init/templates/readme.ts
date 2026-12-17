@@ -4,7 +4,7 @@
  */
 
 import { DEFAULT_PORT_BASE } from "../constants.ts";
-import { $tr, getAppKind, resolveApps } from "../helpers.ts";
+import { $tr, getAppKind, resolveApps, toComposeName } from "../helpers.ts";
 import type { InitOptions } from "../types.ts";
 
 function runPrefix(opts: InitOptions): string {
@@ -74,7 +74,7 @@ export function getReadmeMd(opts: InitOptions): string {
 
   const examples = httpApps.map((app, i) => {
     const port = isMulti ? DEFAULT_PORT_BASE + i : DEFAULT_PORT_BASE;
-    const service = isMulti ? app.name : "app";
+    const service = isMulti ? app.name : toComposeName(opts.projectName);
     return { service, port };
   });
 

@@ -20,6 +20,26 @@ export function isValidAppName(name: string): boolean {
 }
 
 /**
+ * 规范化为 Compose service / container_name 可用名。
+ * Compose 接受 [a-zA-Z0-9._-]+，这里与 isValidAppName 对齐（小写、数字、连字符），
+ * 避免非法字符导致 docker compose config 失败。init 交互输入本就校验过；`.` 取目录名时可能需规范化。
+ */
+export function toComposeName(name: string): string {
+  let s = name.trim().toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!s) s = "app";
+  if (!/^[a-z0-9]/.test(s)) s = ("a-" + s).replace(/-+/g, "-");
+  s = s.replace(/-+$/g, "");
+  if (!isValidAppName(s)) {
+    const m = s.match(/[a-z0-9]+(?:-[a-z0-9]+)*/);
+    s = m?.[0] && isValidAppName(m[0]) ? m[0] : "app";
+  }
+  return s;
+}
+
+/**
  * 多应用目录名写死的 kind。
  * `api` → `api`，`console` → `console`；`web` 由用户输入，返回 undefined。
  */

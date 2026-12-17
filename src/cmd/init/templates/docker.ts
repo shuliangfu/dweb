@@ -3,7 +3,7 @@
  */
 
 import { DEFAULT_PORT_BASE } from "../constants.ts";
-import { $tr, getAppKind, resolveApps } from "../helpers.ts";
+import { $tr, getAppKind, resolveApps, toComposeName } from "../helpers.ts";
 import type { InitOptions, Runtime } from "../types.ts";
 
 /** 端口转 /proc/net/tcp 十六进制格式（如 3000 → 0BB8） */
@@ -19,9 +19,13 @@ function buildDockerService(options: {
   serviceName: string;
   port: number;
   command: string[];
+  /** 单应用设为项目名，使容器名不再拼成 project-service-1 */
+  containerName?: string;
+  /** 单应用设为项目名，避免镜像名按 project-service 拼成重复的项目名 */
+  imageName?: string;
   runtime: Runtime;
 }): string {
-  const { serviceName, port, command, runtime } = options;
+  const { serviceName, port, command, containerName, imageName, runtime } = options;
   const portHex = portToHex(port);
   const volumesBlock = runtime === "deno"
     ? `    volumes:
@@ -29,12 +33,18 @@ function buildDockerService(options: {
       - \${DENO_CACHE_DIR:-./runtime/deno-cache}:/deno-dir`
     : `    volumes:
       - .:/app`;
+  const containerNameLine = containerName
+    ? `    container_name: ${containerName}\n`
+    : "";
+  const imageNameLine = imageName
+    ? `    image: ${imageName}\n`
+    : "";
   return `  ${serviceName}:
     build:
       context: .
       dockerfile: Dockerfile
       target: base
-    restart: unless-stopped
+${imageNameLine}${containerNameLine}    restart: unless-stopped
     stop_grace_period: 15s
     user: '0:0'
     expose:
@@ -129,8 +139,12 @@ services: {}
 `;
   }
 
+  // 单应用：service 名与 container_name 均用项目名，避免默认 Compose 名 project-service-N
+  const composeName = toComposeName(opts.projectName);
   const serviceBlock = buildDockerService({
-    serviceName: "app",
+    serviceName: composeName,
+    containerName: composeName,
+    imageName: composeName,
     port: DEFAULT_PORT_BASE,
     command: opts.runtime === "bun"
       ? ["bun", "run", "dist/server.js"]
