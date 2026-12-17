@@ -33,6 +33,8 @@ COMPOSE_FILE=""
 COMPOSE_OVERRIDE=""
 WORK=""
 HOLDING_LOCK=0
+COMPOSE_MONGO_PW_PLACEHOLDER="__compose_interpolate_only__"
+COMPOSE_MONGO_PW_USING_PLACEHOLDER=0
 
 usage() {
   cat <<'EOF'
@@ -135,28 +137,37 @@ sha256_stdin() {
   fi
 }
 
-hash_paths() {
-  local tmp p rel
-  tmp="$(mktemp "\${TMPDIR:-/tmp}/meyou-hash.XXXXXX")"
+hash_path_lines() {
+  local p rel
   for p in "$@"; do
     [[ -e "$p" ]] || continue
     if [[ -d "$p" ]]; then
       while IFS= read -r rel; do
         [[ -z "$rel" ]] && continue
         is_skipped_hash_file "$rel" && continue
-        printf '%s %s\\n' "$(sha256_file "$p/$rel")" "$p/$rel" >> "$tmp"
+        printf '%s %s\\n' "$(sha256_file "$p/$rel")" "$p/$rel"
       done < <(cd "$p" && find . -type f | sed 's|^\\./||' | LC_ALL=C sort)
     elif [[ -f "$p" ]]; then
       is_skipped_hash_file "$p" && continue
-      printf '%s %s\\n' "$(sha256_file "$p")" "$p" >> "$tmp"
+      printf '%s %s\\n' "$(sha256_file "$p")" "$p"
     fi
   done
-  if [[ ! -s "$tmp" ]]; then
-    rm -f "$tmp"
+}
+
+hash_from_lines_file() {
+  local file="$1"
+  if [[ ! -s "$file" ]]; then
     printf '%s\\n' "empty"
     return 0
   fi
-  LC_ALL=C sort -k2,2 "$tmp" | sha256_stdin
+  LC_ALL=C sort -k2,2 "$file" | sha256_stdin
+}
+
+hash_paths() {
+  local tmp
+  tmp="$(mktemp "\${TMPDIR:-/tmp}/deploy-hash.XXXXXX")"
+  hash_path_lines "$@" > "$tmp"
+  hash_from_lines_file "$tmp"
   rm -f "$tmp"
 }
 
@@ -170,7 +181,70 @@ should_force() {
   return 1
 }
 
+compose_file_requires_mongo_password() {
+  [[ -n "\${COMPOSE_FILE:-}" && -f "$COMPOSE_FILE" ]] || return 1
+  grep -Fq '\${MONGO_INITDB_ROOT_PASSWORD:?' "$COMPOSE_FILE" 2>/dev/null && return 0
+  grep -Fq '\${MONGO_INITDB_ROOT_PASSWORD?' "$COMPOSE_FILE" 2>/dev/null
+}
+
+dotenv_has_mongo_password() {
+  [[ -f "$ROOT/.env" ]] || return 1
+  python3 - "$ROOT/.env" <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+for line in text:
+    s = line.strip()
+    if not s or s.startswith("#"):
+        continue
+    if s.startswith("MONGO_INITDB_ROOT_PASSWORD="):
+        v = s.split("=", 1)[1].strip().strip(chr(34) + chr(39)).strip()
+        raise SystemExit(0 if v else 1)
+raise SystemExit(1)
+PY
+}
+
+ensure_compose_interpolation_env() {
+  if [[ -n "\${MONGO_INITDB_ROOT_PASSWORD:-}" && "\${MONGO_INITDB_ROOT_PASSWORD}" != "$COMPOSE_MONGO_PW_PLACEHOLDER" ]]; then
+    COMPOSE_MONGO_PW_USING_PLACEHOLDER=0
+    return 0
+  fi
+  if dotenv_has_mongo_password; then
+    if [[ "\${MONGO_INITDB_ROOT_PASSWORD:-}" == "$COMPOSE_MONGO_PW_PLACEHOLDER" ]]; then
+      unset MONGO_INITDB_ROOT_PASSWORD
+    fi
+    COMPOSE_MONGO_PW_USING_PLACEHOLDER=0
+    return 0
+  fi
+  if compose_file_requires_mongo_password; then
+    export MONGO_INITDB_ROOT_PASSWORD="$COMPOSE_MONGO_PW_PLACEHOLDER"
+    COMPOSE_MONGO_PW_USING_PLACEHOLDER=1
+  fi
+}
+
+require_real_mongo_password() {
+  if [[ -n "\${MONGO_INITDB_ROOT_PASSWORD:-}" && "\${MONGO_INITDB_ROOT_PASSWORD}" != "$COMPOSE_MONGO_PW_PLACEHOLDER" ]]; then
+    return 0
+  fi
+  if dotenv_has_mongo_password; then
+    if [[ "\${MONGO_INITDB_ROOT_PASSWORD:-}" == "$COMPOSE_MONGO_PW_PLACEHOLDER" ]]; then
+      unset MONGO_INITDB_ROOT_PASSWORD
+      COMPOSE_MONGO_PW_USING_PLACEHOLDER=0
+    fi
+    return 0
+  fi
+  ${$tr("init.deploy.m254")}
+}
+
+coturn_conf_path() {
+  case "$(basename "\${COMPOSE_FILE:-}")" in
+    docker-compose.dev.yml) printf '%s\\n' "runtime/turn/turnserver.dev.conf" ;;
+    docker-compose.test.yml) printf '%s\\n' "runtime/turn/turnserver.test.conf" ;;
+    *) printf '%s\\n' "runtime/turn/turnserver.conf" ;;
+  esac
+}
+
 compose() {
+  ensure_compose_interpolation_env
   if [[ -n "\${COMPOSE_OVERRIDE:-}" ]]; then
     docker compose -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" "$@"
   else
@@ -339,6 +413,7 @@ discover_services() {
   local raw="$WORK/compose-services.tsv"
   : > "$raw"
 
+  ensure_compose_interpolation_env
   if docker compose -f "$COMPOSE_FILE" config --format json > "$WORK/compose.json" 2>"$WORK/compose.err"; then
     python3 - "$WORK/compose.json" "$raw" <<'PY'
 import json,sys
@@ -435,6 +510,7 @@ PY
         ;;
       static)
         [[ -d "$ROOT/src/$name" ]] && watches="$watches src/$name"
+        [[ -d "$ROOT/src/common" ]] && watches="$watches src/common"
         task="$(build_task_for "$name")"
         ;;
       nginx)
@@ -450,7 +526,8 @@ PY
         ;;
       coturn)
         dist=""
-        [[ -f "$ROOT/runtime/turn/turnserver.conf" ]] && watches="$watches runtime/turn/turnserver.conf"
+        turn_conf="$(coturn_conf_path)"
+        [[ -f "$ROOT/$turn_conf" ]] && watches="$watches $turn_conf"
         ;;
       mediamtx)
         dist=""
@@ -480,29 +557,55 @@ shared_dep_paths() {
   if [[ -f "$ROOT/deno.lock" ]] && git -C "$ROOT" ls-files --error-unmatch deno.lock >/dev/null 2>&1; then
     paths="$paths deno.lock"
   fi
+  [[ -f "$ROOT/package.json" ]] && paths="$paths package.json"
+  [[ -f "$ROOT/bun.lock" ]] && paths="$paths bun.lock"
+  [[ -f "$ROOT/bun.lockb" ]] && paths="$paths bun.lockb"
   printf '%s' "$paths" | awk '{$1=$1; print}'
 }
 
 input_fingerprint() {
   local kind="$1" watches="$2" image="$3"
-  local paths="" p tmp_img=""
+  local tmp p tmp_img=""
+  tmp="$(mktemp "\${TMPDIR:-/tmp}/deploy-infp.XXXXXX")"
   for p in $watches; do
-    paths="$paths $ROOT/$p"
+    if [[ "$p" == "src/common" && -n "\${WORK:-}" && -f "$WORK/fp-common.lines" ]]; then
+      cat "$WORK/fp-common.lines" >> "$tmp"
+    else
+      hash_path_lines "$ROOT/$p" >> "$tmp"
+    fi
   done
   case "$kind" in
     web|static|console)
-      for p in $(shared_dep_paths); do
-        paths="$paths $ROOT/$p"
-      done
+      if [[ -n "\${WORK:-}" && -f "$WORK/fp-deps.lines" ]]; then
+        cat "$WORK/fp-deps.lines" >> "$tmp"
+      else
+        for p in $(shared_dep_paths); do
+          hash_path_lines "$ROOT/$p" >> "$tmp"
+        done
+      fi
       ;;
     nginx|mongo|coturn|mediamtx)
-      tmp_img="$(mktemp "\${TMPDIR:-/tmp}/meyou-img.XXXXXX")"
+      tmp_img="$(mktemp "\${TMPDIR:-/tmp}/deploy-img.XXXXXX")"
       printf '%s\\n' "$image" > "$tmp_img"
-      paths="$paths $tmp_img"
+      hash_path_lines "$tmp_img" >> "$tmp"
       ;;
   esac
-  hash_paths $paths
-  [[ -n "$tmp_img" ]] && rm -f "$tmp_img"
+  hash_from_lines_file "$tmp"
+  rm -f "$tmp"
+  if [[ -n "$tmp_img" ]]; then rm -f "$tmp_img"; fi
+}
+
+prepare_shared_fp_cache() {
+  local p
+  [[ -n "\${WORK:-}" ]] || return 0
+  : > "$WORK/fp-common.lines"
+  : > "$WORK/fp-deps.lines"
+  if [[ -d "$ROOT/src/common" ]]; then
+    hash_path_lines "$ROOT/src/common" > "$WORK/fp-common.lines"
+  fi
+  for p in $(shared_dep_paths); do
+    hash_path_lines "$ROOT/$p" >> "$WORK/fp-deps.lines"
+  done
 }
 
 output_fingerprint() {
@@ -637,7 +740,52 @@ ${$tr("init.deploy.m052")}
 state_field() {
   local name="$1" col="$2"
   [[ -f "$STATE_FILE" ]] || return 0
-  awk -F '\\t' -v n="$name" -v c="$col" '$1==n && $1 !~ /^#/ {print $c; exit}' "$STATE_FILE"
+  awk -F '\\t' -v n="$name" -v c="$col" '
+    function is_hex(v) { return v ~ /^[0-9a-f]+$/ && length(v) == 64 }
+    function is_out(v) { return is_hex(v) || v == "n/a" || v == "missing" }
+    function is_in(v) { return is_hex(v) || v == "missing" }
+    $1 == n && NF == 6 && is_out($3) && is_in($4) && is_in($5) { print $c; exit }
+  ' "$STATE_FILE"
+}
+
+state_keep_filter() {
+  awk -F '\\t' -v n="\${1:-}" '
+    function is_hex(v) { return v ~ /^[0-9a-f]+$/ && length(v) == 64 }
+    function is_out(v) { return is_hex(v) || v == "n/a" || v == "missing" }
+    function is_in(v) { return is_hex(v) || v == "missing" }
+    /^#/ || NF == 0 { next }
+    n != "" && $1 == n { next }
+    $1 !~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ { next }
+    NF == 6 && is_out($3) && is_in($4) && is_in($5) { print }
+  '
+}
+
+state_row_corrupt() {
+  local name="$1"
+  [[ -f "$STATE_FILE" ]] || return 1
+  awk -F '\\t' -v n="$name" '
+    function is_hex(v) { return v ~ /^[0-9a-f]+$/ && length(v) == 64 }
+    function is_out(v) { return is_hex(v) || v == "n/a" || v == "missing" }
+    function is_in(v) { return is_hex(v) || v == "missing" }
+    $1 == n {
+      seen = 1
+      if (NF == 6 && is_out($3) && is_in($4) && is_in($5)) good = 1
+    }
+    END { exit (seen && !good) ? 0 : 1 }
+  ' "$STATE_FILE"
+}
+
+clean_output_fp() {
+  local kind="$1" dist="$2" fp="$3"
+  case "$fp" in
+    n/a|missing) printf '%s\\n' "$fp"; return 0 ;;
+  esac
+  if [[ "$fp" =~ ^[0-9a-f]{64}$ ]]; then
+    printf '%s\\n' "$fp"
+    return 0
+  fi
+  ${$tr("init.deploy.m258")}
+  output_fingerprint "$kind" "$dist"
 }
 
 state_put() {
@@ -646,9 +794,9 @@ state_put() {
   [[ "$DRY_RUN" -eq 1 ]] && return 0
   mkdir -p "$DEPLOY_DIR"
   ts="$(date '+%Y-%m-%d %H:%M:%S %z')"
-  tmp="$(mktemp "\${TMPDIR:-/tmp}/meyou-state.XXXXXX")"
+  tmp="$(mktemp "\${TMPDIR:-/tmp}/deploy-state.XXXXXX")"
   if [[ -f "$STATE_FILE" ]]; then
-    awk -F '\\t' -v n="$name" '$1!=n && $1 !~ /^#/ && NF>0 {print}' "$STATE_FILE" > "$tmp" || true
+    state_keep_filter "$name" < "$STATE_FILE" > "$tmp" || true
   else
     : > "$tmp"
   fi
@@ -678,7 +826,8 @@ ${$tr("init.deploy.m054")}
     bak="$ROOT/\${dist}.bak.$$"
     mv "$ROOT/$dist" "$bak"
   fi
-  if run_build_task "$task"; then
+${$tr("init.deploy.m257")}
+  if run_build_task "$task" >&2; then
     [[ -n "$bak" && -d "$bak" ]] && rm -rf "$bak"
     return 0
   fi
@@ -693,11 +842,17 @@ ${$tr("init.deploy.m056")}
 }
 
 sync_shared_test_nginx() {
-  local src="$ROOT/runtime/deploy/nginx-test/meyou.conf"
-  local dest="/home/docker/runtime/nginx/conf/conf.d/meyou.conf"
-  local tmp
+  local project src dest_dir dest tmp bak
   [[ "$ENV_TYPE" == "test" ]] || return 0
+  dest_dir="\${SHARED_NGINX_CONF_DIR:-}"
+  [[ -n "$dest_dir" ]] || return 0
+  dest_dir="\${dest_dir%/}"
+  project="$(get_compose_project_name)"
+  [[ -n "$project" ]] || return 0
+  src="$ROOT/runtime/deploy/nginx-test/\${project}.conf"
+  dest="$dest_dir/\${project}.conf"
 ${$tr("init.deploy.m057")}
+${$tr("init.deploy.m060")}
   if [[ "$DRY_RUN" -eq 1 ]]; then
     if [[ -f "$dest" ]] && cmp -s "$src" "$dest"; then
 ${$tr("init.deploy.m058")}
@@ -706,13 +861,12 @@ ${$tr("init.deploy.m059")}
     fi
     return 0
   fi
-${$tr("init.deploy.m060")}
   if [[ -f "$dest" ]] && cmp -s "$src" "$dest"; then
 ${$tr("init.deploy.m061")}
     return 0
   fi
-  tmp="$(mktemp "\${TMPDIR:-/tmp}/meyou-nginx.XXXXXX")"
-  bak="$(mktemp "\${TMPDIR:-/tmp}/meyou-nginx.bak.XXXXXX")"
+  tmp="$(mktemp "\${TMPDIR:-/tmp}/deploy-nginx.XXXXXX")"
+  bak="$(mktemp "\${TMPDIR:-/tmp}/deploy-nginx.bak.XXXXXX")"
   [[ -f "$dest" ]] && cp "$dest" "$bak" || bak=""
   cp "$src" "$tmp"
   cp "$tmp" "$dest"
@@ -741,18 +895,42 @@ sys.exit(0 if not svc.get("container_name") else 1)
 PY
 }
 
+service_has_image() {
+  local name="$1" img=""
+  if [[ -n "\${WORK:-}" && -s "$WORK/compose.json" ]]; then
+    img="$(python3 - "$WORK/compose.json" "$name" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+svc = (doc.get("services") or {}).get(sys.argv[2]) or {}
+print(svc.get("image") or "")
+PY
+)"
+  fi
+  if [[ -z "$img" ]]; then
+    img="$(get_compose_project_name)-$name"
+  fi
+  docker image inspect "$img" >/dev/null 2>&1
+}
+
 roll_reload_service() {
-  local name="$1" has_build="$2"
-  local old_ids="" fixed="meyou-\${name}" fixed_id="" id h has_hc oid
+  local name="$1" has_build="$2" build_image="\${3:-}"
+  local old_ids="" fixed="$(get_compose_project_name)-\${name}" fixed_id="" id h has_hc oid
   local old_count=0 target=0 elapsed=0 timeout=90 found_new=0 new_ids="" is_old=0
 
+  if [[ -z "$build_image" ]]; then
+    build_image="$has_build"
+  fi
+
   if [[ "$DRY_RUN" -eq 1 ]]; then
-${$tr("init.deploy.m065")}
+    ${$tr("init.deploy.m065")}
     return 0
   fi
 
-  if [[ "$has_build" == "1" ]]; then
-${$tr("init.deploy.m066")}
+  if [[ "$build_image" == "1" ]]; then
+    ${$tr("init.deploy.m066")}
+    compose build "$name"
+  elif [[ "$has_build" == "1" ]] && ! service_has_image "$name"; then
+    ${$tr("init.deploy.m265")}
     compose build "$name"
   fi
 
@@ -767,7 +945,7 @@ ${$tr("init.deploy.m066")}
   old_ids="$(printf '%s' "$old_ids" | awk '{$1=$1; print}')"
 
   if [[ -z "$old_ids" ]]; then
-${$tr("init.deploy.m067")}
+    ${$tr("init.deploy.m067")}
     compose up -d --no-deps "$name"
     wait_until_running "$name" 60
     return $?
@@ -775,7 +953,7 @@ ${$tr("init.deploy.m067")}
 
   old_count="$(printf '%s\\n' $old_ids | grep -c . || true)"
   target=$((old_count + 1))
-${$tr("init.deploy.m068")}
+  ${$tr("init.deploy.m068")}
   compose up -d --no-deps --scale "\${name}=\${target}" --no-recreate "$name"
 
   while [[ "$elapsed" -lt "$timeout" ]]; do
@@ -801,11 +979,11 @@ ${$tr("init.deploy.m068")}
   done
 
   if [[ "$found_new" -ne 1 ]]; then
-${$tr("init.deploy.m069")}
+    ${$tr("init.deploy.m069")}
     return 1
   fi
 
-${$tr("init.deploy.m070")}
+  ${$tr("init.deploy.m070")}
   for id in $old_ids; do
     docker stop -t 15 "$id" >/dev/null 2>&1 || true
     docker rm -f "$id" >/dev/null 2>&1 || true
@@ -819,26 +997,44 @@ ${$tr("init.deploy.m070")}
 reload_service() {
   local name="$1" has_build="$2" mode="$3"
   local args=(up -d --no-deps)
+  local build_image=0
+
+  case "$mode" in
+    recreate) build_image="$has_build" ;;
+    start)
+      if [[ "$has_build" == "1" ]]; then
+        if service_has_image "$name"; then
+          build_image=0
+        else
+          build_image=1
+        fi
+      fi
+      ;;
+    restart) build_image=0 ;;
+  esac
+  if [[ "$has_build" == "1" && "$build_image" != "1" ]] && ! service_has_image "$name"; then
+    build_image=1
+  fi
 
   if [[ "$mode" == "recreate" || "$mode" == "restart" ]] && service_can_roll "$name"; then
-    roll_reload_service "$name" "$has_build"
+    roll_reload_service "$name" "$has_build" "$build_image"
     return $?
   fi
 
   case "$mode" in
     recreate)
       args+=(--force-recreate)
-      [[ "$has_build" == "1" ]] && args+=(--build)
+      [[ "$build_image" == "1" ]] && args+=(--build)
       ;;
     start)
-      [[ "$has_build" == "1" ]] && args+=(--build)
+      [[ "$build_image" == "1" ]] && args+=(--build)
       ;;
     restart)
       if [[ "$DRY_RUN" -eq 1 ]]; then
         log "DRY-RUN docker compose -f $COMPOSE_FILE restart $name"
         return 0
       fi
-${$tr("init.deploy.m071")}
+      ${$tr("init.deploy.m071")}
       compose restart "$name"
       return 0
       ;;
@@ -847,7 +1043,7 @@ ${$tr("init.deploy.m071")}
     log "DRY-RUN docker compose -f $COMPOSE_FILE \${args[*]} $name"
     return 0
   fi
-${$tr("init.deploy.m072")}
+  ${$tr("init.deploy.m072")}
   compose "\${args[@]}" "$name"
 }
 
@@ -883,7 +1079,7 @@ process_service() {
   local name="$1" kind="$2" dist="$3" task="$4" has_build="$5" watches="$6" image="$7"
   local status in_fp out_fp cmp_fp saved_in saved_out saved_cmp
   local force=0 path="upgrade" need_reload=0 reload_mode="restart"
-  local build_result="" out_changed="unknown" baseline=0
+  local build_result="" out_changed="unknown"
 
   status="$(service_status "$name")"
   in_fp="$(input_fingerprint "$kind" "$watches" "$image")"
@@ -892,15 +1088,29 @@ process_service() {
   saved_in="$(state_field "$name" 4 || true)"
   saved_out="$(state_field "$name" 3 || true)"
   saved_cmp="$(state_field "$name" 5 || true)"
+  local corrupt=0
+  if state_row_corrupt "$name"; then
+    corrupt=1
+    saved_in=""
+    saved_out=""
+    saved_cmp=""
+  fi
   should_force "$name" && force=1
 
-  if [[ "$kind" == "coturn" && ! -f "$ROOT/runtime/turn/turnserver.conf" ]]; then
-${$tr("init.deploy.m073")}
+  turn_conf="$(coturn_conf_path)"
+  if [[ "$kind" == "coturn" && ! -f "$ROOT/$turn_conf" ]]; then
+    ${$tr("init.deploy.m264")}
     return 0
   fi
-  if [[ "$kind" == "mediamtx" && ! -f "$ROOT/runtime/mediamtx/mediamtx.yml" && "$ENV_TYPE" == "prod" ]]; then
-${$tr("init.deploy.m074")}
-    return 0
+  if [[ "$kind" == "mediamtx" && ! -f "$ROOT/runtime/mediamtx/mediamtx.yml" ]]; then
+    if grep -Eq '(^|[[:space:]])(\\.\\/)?runtime/mediamtx/mediamtx\\.yml(:|[[:space:]]|$)' "$COMPOSE_FILE"; then
+      ${$tr("init.deploy.m074")}
+      return 0
+    fi
+  fi
+
+  if [[ "$kind" == "mongo" ]]; then
+    require_real_mongo_password
   fi
 
   if needs_deploy "$status"; then
@@ -909,14 +1119,14 @@ ${$tr("init.deploy.m074")}
     path="upgrade"
   fi
 
-${$tr("init.deploy.m075")}
+  ${$tr("init.deploy.m075")}
 
   if [[ "$path" == "deploy" ]]; then
-${$tr("init.deploy.m076")}
+    ${$tr("init.deploy.m076")}
     case "$kind" in
       web|static|console)
         build_result="$(build_app_if_needed "$name" "$kind" "$dist" "$task")" || return 1
-        out_fp="\${build_result%% *}"
+        out_fp="$(clean_output_fp "$kind" "$dist" "\${build_result%% *}")"
         ;;
     esac
     if [[ "$force" -eq 1 || ( -n "$saved_cmp" && "$cmp_fp" != "$saved_cmp" ) ]]; then
@@ -925,45 +1135,45 @@ ${$tr("init.deploy.m076")}
       reload_mode="start"
     fi
     if ! reload_service "$name" "$has_build" "$reload_mode"; then
-${$tr("init.deploy.m077")}
+      ${$tr("init.deploy.m077")}
       return 1
     fi
     if [[ "$kind" == "mongo" ]]; then
-${$tr("init.deploy.m078")}
+      ${$tr("init.deploy.m078")}
     fi
     refresh_ps
     state_put "$name" "$(current_commit)" "$out_fp" "$in_fp" "$cmp_fp"
-${$tr("init.deploy.m079")}
+    ${$tr("init.deploy.m079")}
     return 0
   fi
 
-${$tr("init.deploy.m080")}
+  ${$tr("init.deploy.m080")}
 
   if [[ "$status" == "starting" ]]; then
-${$tr("init.deploy.m081")}
+    ${$tr("init.deploy.m081")}
     if wait_until_running "$name" 30; then
       status="running"
     else
       need_reload=1
       reload_mode="start"
-${$tr("init.deploy.m082")}
+      ${$tr("init.deploy.m082")}
     fi
   fi
 
   if [[ "$status" == "unhealthy" || "$status" == "restarting" ]]; then
     need_reload=1
     reload_mode="start"
-${$tr("init.deploy.m083")}
+    ${$tr("init.deploy.m083")}
   fi
 
   if [[ "$force" -eq 1 ]]; then
     need_reload=1
     reload_mode="recreate"
-${$tr("init.deploy.m084")}
+    ${$tr("init.deploy.m084")}
     case "$kind" in
       web|static|console)
         build_result="$(build_app_if_needed "$name" "$kind" "$dist" "$task")" || return 1
-        out_fp="\${build_result%% *}"
+        out_fp="$(clean_output_fp "$kind" "$dist" "\${build_result%% *}")"
         ;;
     esac
   fi
@@ -971,32 +1181,34 @@ ${$tr("init.deploy.m084")}
   if [[ -n "$saved_cmp" && "$cmp_fp" != "$saved_cmp" ]]; then
     need_reload=1
     reload_mode="recreate"
-${$tr("init.deploy.m085")}
+    ${$tr("init.deploy.m085")}
   fi
 
-  baseline=0
   if [[ "$force" -eq 0 ]]; then
     if [[ -z "$saved_in" || "$in_fp" != "$saved_in" ]]; then
       case "$kind" in
         web|static|console)
           if [[ -z "$saved_in" ]]; then
-            baseline=1
-            if [[ "$need_reload" -eq 1 ]]; then
-${$tr("init.deploy.m086")}
+            if [[ "$corrupt" -eq 1 ]]; then
+              ${$tr("init.deploy.m086")}
             else
-${$tr("init.deploy.m087")}
+              ${$tr("init.deploy.m087")}
             fi
-          else
-${$tr("init.deploy.m088")}
             build_result="$(build_app_if_needed "$name" "$kind" "$dist" "$task")" || return 1
-            out_fp="\${build_result%% *}"
+            out_fp="$(clean_output_fp "$kind" "$dist" "\${build_result%% *}")"
+            need_reload=1
+            [[ "$reload_mode" == "recreate" ]] || reload_mode="restart"
+          else
+            ${$tr("init.deploy.m088")}
+            build_result="$(build_app_if_needed "$name" "$kind" "$dist" "$task")" || return 1
+            out_fp="$(clean_output_fp "$kind" "$dist" "\${build_result%% *}")"
             out_changed="\${build_result##* }"
             need_reload=1
             [[ "$reload_mode" == "recreate" ]] || reload_mode="restart"
             if [[ "$out_changed" == "changed" ]]; then
-${$tr("init.deploy.m089")}
+              ${$tr("init.deploy.m089")}
             else
-${$tr("init.deploy.m090")}
+              ${$tr("init.deploy.m090")}
             fi
           fi
           ;;
@@ -1004,33 +1216,37 @@ ${$tr("init.deploy.m090")}
           if [[ -n "$saved_in" && "$in_fp" != "$saved_in" ]]; then
             need_reload=1
             reload_mode="recreate"
-${$tr("init.deploy.m091")}
+            ${$tr("init.deploy.m091")}
           elif [[ -z "$saved_in" ]]; then
-${$tr("init.deploy.m092")}
+            need_reload=1
+            reload_mode="recreate"
+            if [[ "$corrupt" -eq 1 ]]; then
+              ${$tr("init.deploy.m263")}
+            else
+              ${$tr("init.deploy.m092")}
+            fi
           fi
           ;;
       esac
     elif [[ -n "$saved_out" && "$out_fp" != "$saved_out" && "$out_fp" != "n/a" ]]; then
       need_reload=1
       [[ "$reload_mode" == "recreate" ]] || reload_mode="restart"
-${$tr("init.deploy.m093")}
+      ${$tr("init.deploy.m093")}
     fi
   fi
 
   if [[ "$need_reload" -eq 1 ]]; then
     if ! reload_service "$name" "$has_build" "$reload_mode"; then
-${$tr("init.deploy.m094")}
+      ${$tr("init.deploy.m094")}
       return 1
     fi
     if [[ "$kind" == "mongo" ]]; then
-${$tr("init.deploy.m095")}
+      ${$tr("init.deploy.m095")}
     fi
     refresh_ps
-${$tr("init.deploy.m096")}
-  elif [[ "$baseline" -eq 1 ]]; then
-${$tr("init.deploy.m097")}
+    ${$tr("init.deploy.m096")}
   else
-${$tr("init.deploy.m098")}
+    ${$tr("init.deploy.m098")}
   fi
 
   state_put "$name" "$(current_commit)" "$out_fp" "$in_fp" "$cmp_fp"
@@ -1130,18 +1346,39 @@ cleanup() {
 
 deploy_once() {
   discover_services
+  prepare_shared_fp_cache
   process_in_order
 }
 
+deps_fingerprint() {
+  local paths="" p
+  for p in $(shared_dep_paths); do
+    paths="$paths $ROOT/$p"
+  done
+  hash_paths $paths
+}
+
 ensure_deno_deps() {
+  local fp saved deps_fp_file="$DEPLOY_DIR/deps.fp"
   if [[ ! -f "$ROOT/deno.json" && -f "$ROOT/package.json" ]]; then
     if [[ "$DRY_RUN" -eq 1 ]]; then
 ${$tr("init.deploy.m104")}
       return 0
     fi
 ${$tr("init.deploy.m105")}
+    fp="$(deps_fingerprint)"
+    if [[ -f "$deps_fp_file" ]]; then
+      saved="$(tr -d [:space:] < "$deps_fp_file" || true)"
+      if [[ -n "$saved" && "$saved" == "$fp" && "$fp" != "empty" ]]; then
+${$tr("init.deploy.m256")}
+        return 0
+      fi
+    fi
 ${$tr("init.deploy.m106")}
 ${$tr("init.deploy.m107")}
+    mkdir -p "$DEPLOY_DIR"
+    printf '%s
+' "$fp" > "$deps_fp_file"
     return 0
   fi
   if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -1149,8 +1386,19 @@ ${$tr("init.deploy.m108")}
     return 0
   fi
 ${$tr("init.deploy.m109")}
+  fp="$(deps_fingerprint)"
+  if [[ -f "$deps_fp_file" ]]; then
+    saved="$(tr -d [:space:] < "$deps_fp_file" || true)"
+    if [[ -n "$saved" && "$saved" == "$fp" && "$fp" != "empty" ]]; then
+${$tr("init.deploy.m255")}
+      return 0
+    fi
+  fi
 ${$tr("init.deploy.m110")}
 ${$tr("init.deploy.m111")}
+  mkdir -p "$DEPLOY_DIR"
+  printf '%s
+' "$fp" > "$deps_fp_file"
 }
 
 
@@ -1532,6 +1780,7 @@ ${$tr("init.deploy.m157")}
 }
 
 run_compose() {
+  ensure_compose_interpolation_env
   local compose_dir
   compose_dir="$(cd "$(dirname "$COMPOSE_FILE")" && pwd)"
   local compose_file_abs="\${compose_dir}/$(basename "$COMPOSE_FILE")"
@@ -1615,6 +1864,7 @@ set_profiles_for_services() {
 }
 
 get_effective_services() {
+  ensure_compose_interpolation_env
   local arr=()
   if [[ "\${COMPOSE_CMD:-}" == "docker compose" ]]; then
     arr=(docker compose -f "$COMPOSE_FILE")
@@ -1650,6 +1900,7 @@ get_services_with_profile() {
 }
 
 get_running_services() {
+  ensure_compose_interpolation_env
   local compose_dir compose_file_abs
   compose_dir="$(cd "$(dirname "$COMPOSE_FILE")" && pwd)"
   compose_file_abs="\${compose_dir}/$(basename "$COMPOSE_FILE")"
@@ -1668,6 +1919,7 @@ get_running_services() {
 }
 
 get_project_container_ids() {
+  ensure_compose_interpolation_env
   local compose_dir compose_file_abs
   compose_dir="$(cd "$(dirname "$COMPOSE_FILE")" && pwd)"
   compose_file_abs="\${compose_dir}/$(basename "$COMPOSE_FILE")"
@@ -1702,6 +1954,41 @@ ${$tr("init.deploy.m161")}
   echo ""
 }
 
+prepare_mediamtx_config_for_start() {
+  local target="$ROOT/runtime/mediamtx/mediamtx.yml"
+  local example=""
+  local s
+  local want=0
+  for s in "$@"; do
+    [[ "$s" == "mediamtx" ]] && want=1
+  done
+  [[ "$want" -eq 1 ]] || return 0
+  grep -Eq '(^|[[:space:]])(\\./)?runtime/mediamtx/mediamtx\\.yml(:|[[:space:]]|$)' "$COMPOSE_FILE" || return 0
+  if [[ -f "$target" ]]; then
+    return 0
+  fi
+  if [[ -d "$target" ]]; then
+    if rmdir "$target" 2>/dev/null; then
+${$tr("init.deploy.m259")}
+    else
+${$tr("init.deploy.m260")}
+      return 1
+    fi
+  fi
+  if [[ -f "$ROOT/mediamtx.yml.example" ]]; then
+    example="$ROOT/mediamtx.yml.example"
+  elif [[ -f "$ROOT/runtime/mediamtx/mediamtx.yml.example" ]]; then
+    example="$ROOT/runtime/mediamtx/mediamtx.yml.example"
+  fi
+  if [[ -z "$example" ]]; then
+${$tr("init.deploy.m261")}
+    return 1
+  fi
+  mkdir -p "$ROOT/runtime/mediamtx"
+  cp "$example" "$target"
+${$tr("init.deploy.m262")}
+}
+
 handle_start() {
   if [[ $# -eq 0 ]]; then
 ${$tr("init.deploy.m162")}
@@ -1732,6 +2019,13 @@ ${$tr("init.deploy.m162")}
     fi
     set -e
 ${$tr("init.deploy.m163")}
+    local s
+    for s in "\${all_svcs[@]}"; do
+      if [[ "$s" == "mongo" ]]; then
+        require_real_mongo_password
+        break
+      fi
+    done
     local build_opt=()
     [[ "$FORCE_BUILD" == true ]] && build_opt=(--build)
     local compose_dir compose_file_abs arr svc pid out ex p
@@ -1746,6 +2040,7 @@ ${$tr("init.deploy.m163")}
       [[ -n "$p" ]] && arr+=(--profile "$p")
     done
     arr+=(--progress quiet up -d "\${build_opt[@]}")
+    ensure_compose_interpolation_env
     for svc in "\${all_svcs[@]}"; do
       [[ -z "$svc" ]] && continue
 ${$tr("init.deploy.m164")}
@@ -1767,10 +2062,20 @@ ${$tr("init.deploy.m166")}
     done
   else
 ${$tr("init.deploy.m167")}
+    prepare_mediamtx_config_for_start "$@" || exit 1
     local has_any_profile=false s
     for s in "$@"; do
+      if [[ "$s" == "mongo" ]]; then
+        require_real_mongo_password
+      fi
       if get_service_profile "$s" >/dev/null 2>&1; then
         has_any_profile=true
+        break
+      fi
+    done
+    for s in "$@"; do
+      if [[ "$s" == "mongo" ]]; then
+        require_real_mongo_password
         break
       fi
     done
@@ -1778,7 +2083,12 @@ ${$tr("init.deploy.m167")}
     [[ "$FORCE_BUILD" == true ]] && build_opt=(--build)
     if [[ "$has_any_profile" == false ]]; then
       COMPOSE_PROFILES=()
-      run_compose up -d "\${build_opt[@]}" "$@"
+      ensure_compose_interpolation_env
+      if [[ "$COMPOSE_MONGO_PW_USING_PLACEHOLDER" -eq 1 ]]; then
+        run_compose up -d --no-deps "\${build_opt[@]}" "$@"
+      else
+        run_compose up -d "\${build_opt[@]}" "$@"
+      fi
     else
       set_profiles_for_services "$@"
       run_compose up -d "\${build_opt[@]}" --no-deps "$@"
@@ -1880,6 +2190,25 @@ handle_up() {
   handle_start "$@"
 }
 
+
+remove_built_named_images() {
+  local cfg img
+  cfg="$(compose config --format json 2>/dev/null)" || return 0
+  [[ -n "$cfg" ]] || return 0
+  while IFS= read -r img; do
+    [[ -n "$img" ]] || continue
+    docker rmi -f "$img" >/dev/null 2>&1 || true
+  done < <(python3 -c '
+import json, sys
+doc = json.load(sys.stdin)
+for svc in (doc.get("services") or {}).values():
+    if not isinstance(svc, dict):
+        continue
+    if svc.get("build") and svc.get("image"):
+        print(svc.get("image"))
+' <<<"$cfg")
+}
+
 handle_down() {
   if [[ $# -eq 0 ]]; then
 ${$tr("init.deploy.m183")}
@@ -1895,6 +2224,7 @@ ${$tr("init.deploy.m186")}
     set +e
     set_profiles_for_services "all" || true
     run_compose down --rmi local || true
+    remove_built_named_images
     set -e
 ${$tr("init.deploy.m187")}
   else
@@ -2025,6 +2355,7 @@ ${$tr("init.deploy.m186")}
     set +e
     set_profiles_for_services "all" || true
     run_compose down --rmi local || true
+    remove_built_named_images
     set -e
 ${$tr("init.deploy.m210")}
   else
@@ -2300,7 +2631,7 @@ ${$tr("init.deploy.m247")}
 ${$tr("init.deploy.m248")}
 
   resolve_compose
-  WORK="$(mktemp -d "\${TMPDIR:-/tmp}/meyou-deploy.XXXXXX")"
+  WORK="$(mktemp -d "\${TMPDIR:-/tmp}/deploy-work.XXXXXX")"
   trap cleanup EXIT INT TERM
 
   if [[ "$DRY_RUN" -eq 0 ]]; then
