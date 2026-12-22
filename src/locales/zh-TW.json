@@ -1162,6 +1162,7 @@
   },
   "run": {
     "missingRoute": "請指定命令路由，例如: dweb-cli run hello/world",
+    "pickRoute": "請選擇要執行的命令",
     "usageHint": "用法: dweb-cli run <route>/<action> [位置參數...] [--username 值] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` 已不再支援。請把參數直接寫在路由後面，例如: dweb-cli run user/add --username admin",
     "notConsoleKind": "目標應用 kind 為 \"{kind}\"，不是 console（根目錄: {root}）",

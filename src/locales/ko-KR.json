@@ -1145,6 +1145,7 @@
   },
   "run": {
     "missingRoute": "명령 라우트를 지정하세요. 예: dweb-cli run hello/world",
+    "pickRoute": "실행할 명령을 선택하세요",
     "usageHint": "用法: dweb-cli run <route>/<action> [위치 인자...] [--username 값] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--`는 더 이상 지원되지 않습니다. 인자는 라우트 바로 뒤에 쓰세요. 예: dweb-cli run user/add --username admin",
     "notConsoleKind": "대상 앱 kind가 \"{kind}\"이며 console이 아닙니다(루트: {root})",

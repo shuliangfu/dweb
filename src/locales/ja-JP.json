@@ -1145,6 +1145,7 @@
   },
   "run": {
     "missingRoute": "コマンドルートを指定してください。例: dweb-cli run hello/world",
+    "pickRoute": "実行するコマンドを選択",
     "usageHint": "用法: dweb-cli run <route>/<action> [位置引数...] [--username 値] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` はもう使えません。引数はルートの直後に書いてください。例: dweb-cli run user/add --username admin",
     "notConsoleKind": "対象アプリの kind は \"{kind}\" で、console ではありません（ルート: {root}）",

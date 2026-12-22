@@ -1458,6 +1458,7 @@ export interface DwebGlobal {
   };
   ${$tr("generatedClient.c018")}
   __DWEB_MISMATCH_MODE__?: "continue" | "assert" | "remount";
+  __DWEB_HYDRATE_WHEN__?: "load" | "idle" | "visible" | "interaction";
   ${$tr("generatedClient.c064")}
   __DWEB_DEV__?: boolean;
   __HMR_REFRESH__?: (options?: {
@@ -1921,7 +1922,8 @@ function _viewEnsureReactiveRoot(containerId: string): void {
     if (reuseDom) {
       ${$tr("generatedClient.c062")}
       if (_win.__DWEB_DEBUG__) console.log("[dweb:view] _viewEnsureReactiveRoot: hydrate #" + containerId, mismatchMode);
-      dispose = hydrate(rootFn, host, { mismatchMode });
+      const hydrateWhen = _win.__DWEB_HYDRATE_WHEN__;
+      dispose = hydrate(rootFn, host, hydrateWhen === "load" || hydrateWhen === "idle" || hydrateWhen === "visible" || hydrateWhen === "interaction" ? { mismatchMode: mismatchMode, when: hydrateWhen } : { mismatchMode: mismatchMode });
     } else {
       ${$tr("generatedClient.c074")}
       if (_win.__DWEB_DEBUG__) console.log("[dweb:view] _viewEnsureReactiveRoot: clearing #" + containerId + (isHydrateMode ? " (mount mode)" : " (csr, replace loading shell)"));

@@ -10,8 +10,10 @@ import "../setup.ts";
 import {
   chdir,
   cwd,
+  fromFileUrl,
   makeTempDir,
   mkdir,
+  readTextFile,
   remove,
   setEnv,
   writeTextFile,
@@ -25,7 +27,8 @@ import {
   it,
 } from "@dreamer/test";
 import { stubExit } from "../helpers/stub-exit.ts";
-import { main } from "../../src/cmd/run.ts";
+import { chooseListedRoute, main } from "../../src/cmd/run.ts";
+import { $tr } from "../../src/utils/i18n.ts";
 import { PROJECT_CONFIG_ENV } from "../../src/utils/project-import-map.ts";
 
 describe("run (cmd/run.ts)", () => {
@@ -55,6 +58,59 @@ describe("run (cmd/run.ts)", () => {
     chdir(dir);
     return dir;
   }
+
+  it("chooseListedRoute 返回 route，空列表与越界不调用后仍为缺少路由", async () => {
+    let calls = 0;
+    const empty = await chooseListedRoute([], () => {
+      calls += 1;
+      return Promise.resolve(0);
+    });
+    expect(empty).toBeUndefined();
+    expect(calls).toBe(0);
+
+    const picked = await chooseListedRoute(
+      [
+        { route: "hello/world", description: "say hi" },
+        { route: "cache/clear" },
+      ],
+      (message, labels, defaultIndex) => {
+        expect(message).toBe($tr("run.pickRoute"));
+        expect(labels).toEqual(["hello/world  say hi", "cache/clear"]);
+        expect(defaultIndex).toBe(0);
+        return Promise.resolve(1);
+      },
+    );
+    expect(picked).toBe("cache/clear");
+
+    const missed = await chooseListedRoute(
+      [{ route: "ping" }],
+      () => Promise.resolve(3),
+    );
+    expect(missed).toBeUndefined();
+  });
+
+  it("十个语言包都有 run.pickRoute", async () => {
+    const ids = [
+      "en-US",
+      "zh-CN",
+      "zh-TW",
+      "ja-JP",
+      "ko-KR",
+      "fr-FR",
+      "de-DE",
+      "es-ES",
+      "pt-BR",
+      "id-ID",
+    ];
+    for (const id of ids) {
+      const raw = await readTextFile(
+        fromFileUrl(new URL(`../../src/locales/${id}.json`, import.meta.url)),
+      );
+      const data = JSON.parse(raw) as { run?: { pickRoute?: string } };
+      expect(typeof data.run?.pickRoute).toBe("string");
+      expect((data.run?.pickRoute ?? "").length).toBeGreaterThan(0);
+    }
+  });
 
   it("缺少路由名时应 exit 2", async () => {
     const stub = stubExit();

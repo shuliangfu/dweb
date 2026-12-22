@@ -1,7 +1,8 @@
 /**
  * Console 文件路由解析
  *
- * `dweb-cli run <route>/<action>` → `routes/` 下模块 + 导出方法。
+ * `dweb-cli run <route>/<action>` 或 `dweb-cli run <route>:<action>`
+ * → `routes/` 下模块 + 导出方法。冒号与斜杠都是段分隔符。
  *
  * 解析优先级（与 CONSOLE 规划一致）：
  * 1. 精确文件：`routes/a/b.ts` → default / run / main
@@ -42,11 +43,11 @@ const ACTION_FALLBACKS = ["default", "run", "main"] as const;
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
 
 /**
- * 将 CLI 路由字符串拆成段（去首尾斜杠）
+ * 将 CLI 路由字符串拆成段。斜杠与冒号都是分隔符（`hello/world` 与 `hello:world`）。
  * @throws ConsoleRouteNotFoundError 段非法（含 `..`）时
  */
 export function splitConsoleRoute(routePath: string): string[] {
-  const segments = routePath.replace(/^\/+|\/+$/g, "").split("/").filter(
+  const segments = routePath.replace(/^[/]+|[/]+$/g, "").split(/[/:]/).filter(
     Boolean,
   );
   for (const seg of segments) {

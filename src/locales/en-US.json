@@ -163,6 +163,7 @@
   },
   "run": {
     "missingRoute": "Specify a command route, e.g. dweb-cli run hello/world",
+    "pickRoute": "Select a command",
     "usageHint": "Usage: dweb-cli run <route>/<action> [args...] [--username value] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` is no longer supported. Put arguments directly after the route, for example: dweb-cli run user/add --username admin",
     "notConsoleKind": "Target app kind is \"{kind}\", not console (root: {root})",

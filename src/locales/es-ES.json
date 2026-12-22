@@ -1145,6 +1145,7 @@
   },
   "run": {
     "missingRoute": "Especifica una ruta de comando, p. ej. dweb-cli run hello/world",
+    "pickRoute": "Elige un comando",
     "usageHint": "Uso: dweb-cli run <route>/<action> [args...] [--username value] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` ya no se admite. Pon los argumentos justo después de la ruta, por ejemplo: dweb-cli run user/add --username admin",
     "notConsoleKind": "El kind de la app destino es \"{kind}\", no console (root: {root})",

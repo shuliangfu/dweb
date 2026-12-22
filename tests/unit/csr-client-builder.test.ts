@@ -371,10 +371,16 @@ describe("CSR 客户端构建器 (csr-client-builder.ts)", () => {
         'import { createSignal, hydrate, mount, type Signal } from "@dreamer/view";',
       );
       expect(code).toContain("__DWEB_MISMATCH_MODE__");
+      expect(code).toContain("__DWEB_HYDRATE_WHEN__");
       expect(code).toContain(
         'mismatchMode === "continue" || mismatchMode === "assert"',
       );
-      expect(code).toContain("hydrate(rootFn, host, { mismatchMode })");
+      expect(code).toContain('hydrateWhen === "load"');
+      expect(code).toContain('hydrateWhen === "idle"');
+      expect(code).toContain('hydrateWhen === "visible"');
+      expect(code).toContain('hydrateWhen === "interaction"');
+      expect(code).toContain("when: hydrateWhen");
+      expect(code).toContain("{ mismatchMode: mismatchMode }");
       expect(code).toContain("mount(rootFn, host)");
     });
 

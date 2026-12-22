@@ -271,12 +271,13 @@ export interface GetTestArgsOptions {
    * 用例名过滤
    * - Deno: `--filter=<pattern>`
    * - Bun: `-t <pattern>`
+   * - Node: `--test-name-pattern=<pattern>`
    */
   filter?: string;
   /**
    * 覆盖率
-   * - `true`：Deno `--coverage=coverage`，Bun `--coverage`
-   * - `string`：Deno 用作覆盖率目录；Bun 仍为 `--coverage`（Bun 不接受自定义 dir 于此映射）
+   * - `true`：Deno `--coverage=coverage`，Bun `--coverage`，Node `--experimental-test-coverage`
+   * - `string`：Deno 用作覆盖率目录；Bun 与 Node 只打开覆盖率，不另造目录参数
    */
   coverage?: boolean | string;
   /**
@@ -334,8 +335,9 @@ export function parseTestReporter(
  *
  * - Deno: `["test", "-A", ...paths, --filter=?, --coverage=?]`
  * - Bun: `["test", ...paths, -t?, --coverage?]`
- * - Node: `["--import", "tsx", "--test-force-exit", ...paths]`（Node 无 `test` 子命令，
- *   以 node 参数直接运行测试文件，node:test 在主进程自动执行；filter/coverage 暂不支持）
+ * - Node: `["--import", "tsx", "--test-force-exit", ...flags, ...paths]`
+ *   （仍在主进程执行测试文件。filter 映射 `--test-name-pattern`，
+ *   coverage 映射 `--experimental-test-coverage`，字符串目录不另造参数）
  *
  * @param pathOrOptions 测试路径（如 `"tests"`）或 {@link GetTestArgsOptions}
  * @param host 可选显式宿主；默认跟随当前 CLI 运行时（`IS_DENO` / `IS_BUN` / `IS_NODE`）
@@ -373,7 +375,15 @@ export function getTestArgs(
 
   // Node：无 test 子命令，直接以 node 参数运行测试文件（主进程执行，避免 IPC 序列化 bug）
   if (runtime === "node") {
-    return ["--import", "tsx", "--test-force-exit", ...opts.paths];
+    const nodeArgs = ["--import", "tsx", "--test-force-exit"];
+    if (opts.filter) {
+      nodeArgs.push(`--test-name-pattern=${opts.filter}`);
+    }
+    if (opts.coverage !== undefined && opts.coverage !== false) {
+      nodeArgs.push("--experimental-test-coverage");
+    }
+    nodeArgs.push(...opts.paths);
+    return nodeArgs;
   }
 
   const args: string[] = ["test"];

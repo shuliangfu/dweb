@@ -3,6 +3,7 @@
  *
  * 用法：
  *   dweb-cli run hello/world
+ *   dweb-cli run hello:world
  *   dweb-cli run user/add admin admin@qq.com 13800138000
  *   dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
  *   dweb-cli run crond/start -a console
@@ -13,11 +14,12 @@
  * 退出码：0 成功；1 业务/未捕获错误；2 路由未找到或参数非法；124 超时
  */
 
-import { error, info } from "@dreamer/console";
+import { error, info, interactiveMenu } from "@dreamer/console";
 import {
   cwd,
   exists,
   exit,
+  isStdinTerminal,
   join,
   readTextFile,
   resolve,
@@ -30,6 +32,7 @@ import {
 import { createConsoleContext } from "../feature/console-context.ts";
 import type { ParsedOptions } from "../feature/command.ts";
 import {
+  type ConsoleListedCommand,
   formatConsoleCommandList,
   listConsoleCommands,
 } from "../feature/console-list.ts";
@@ -123,20 +126,28 @@ async function startConsoleApp(
   return app;
 }
 
-async function runList(
+type ListedConsoleCommands = {
+  ok: true;
+  commands: ConsoleListedCommand[];
+  app: App | null;
+} | { ok: false; message: string };
+
+/**
+ * 扫描宿主与插件命令。找不到 console 根时返回错误文案，不退出进程。
+ */
+async function collectConsoleCommands(
   projectRoot: string,
   appName: string | undefined,
   filter: string | undefined,
-): Promise<void> {
-  await preloadProjectEnv({ projectRoot, app: appName });
-  perfMark("list_env_loaded");
+): Promise<ListedConsoleCommands> {
   let consoleRoot: string;
   try {
     consoleRoot = await resolveConsoleRoot(projectRoot, { app: appName });
   } catch (err) {
-    error(err instanceof Error ? err.message : String(err));
-    exit(2);
-    return;
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
   }
   const configDir = join(consoleRoot, "config");
   setConsoleConfigDirectoryOverride(configDir);
@@ -170,16 +181,61 @@ async function runList(
     pluginCommands,
   );
   perfMark("list_format");
+  return { ok: true, commands, app };
+}
+
+async function runList(
+  projectRoot: string,
+  appName: string | undefined,
+  filter: string | undefined,
+): Promise<void> {
+  await preloadProjectEnv({ projectRoot, app: appName });
+  perfMark("list_env_loaded");
+  const listed = await collectConsoleCommands(projectRoot, appName, filter);
+  if (!listed.ok) {
+    error(listed.message);
+    exit(2);
+    return;
+  }
   info($tr("run.listHeader"));
-  console.log(formatConsoleCommandList(commands));
-  if (commands.length > 0) {
+  console.log(formatConsoleCommandList(listed.commands));
+  if (listed.commands.length > 0) {
     info($tr("run.listFooter"));
   }
   perfMark("list_cleanup");
-  await cleanupApp(app);
+  await cleanupApp(listed.app);
   perfMark("list_done");
   perfDump("cli-run-list");
   exit(0);
+}
+
+function missingRouteAndExit(): void {
+  error($tr("run.missingRoute"));
+  info($tr("run.usageHint"));
+  exit(2);
+}
+
+/**
+ * 从已收集的命令里选出要执行的路由。
+ * 空列表或下标越界返回 undefined，由调用方按缺少路由退出。
+ * 菜单文案用描述，返回值只用 route，不用展示标签。
+ */
+export async function chooseListedRoute(
+  commands: readonly Pick<ConsoleListedCommand, "route" | "description">[],
+  pick: (
+    message: string,
+    labels: string[],
+    defaultIndex: number,
+  ) => Promise<number>,
+): Promise<string | undefined> {
+  if (commands.length === 0) return undefined;
+  const labels = commands.map((command) =>
+    command.description
+      ? `${command.route}  ${command.description}`
+      : command.route
+  );
+  const index = await pick($tr("run.pickRoute"), labels, 0);
+  return commands[index]?.route;
 }
 
 /**
@@ -207,12 +263,34 @@ export async function main(
     return;
   }
 
-  const routePath = args[0];
+  let routePath = args[0];
   if (!routePath || typeof routePath !== "string") {
-    error($tr("run.missingRoute"));
-    info($tr("run.usageHint"));
-    exit(2);
-    return;
+    // 管道和没有控制台句柄时保持退出码 2。只有交互终端才弹出方向键菜单。
+    if (!isStdinTerminal()) {
+      missingRouteAndExit();
+      return;
+    }
+    const listed = await collectConsoleCommands(
+      projectRoot,
+      appName,
+      undefined,
+    );
+    if (!listed.ok) {
+      error(listed.message);
+      exit(2);
+      return;
+    }
+    await cleanupApp(listed.app);
+    const picked = await chooseListedRoute(
+      listed.commands,
+      (message, labels, defaultIndex) =>
+        interactiveMenu(message, labels, defaultIndex),
+    );
+    if (!picked) {
+      missingRouteAndExit();
+      return;
+    }
+    routePath = picked;
   }
 
   const timeoutRaw = options.timeout;

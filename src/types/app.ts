@@ -371,13 +371,16 @@ export interface AppConfig extends Record<string, unknown> {
       dynamicRoutes?: Record<string, string[]>;
     };
     /**
-     * 整页水合错位策略（仅 `engine: "view"` 的 Hybrid/SSR 生效；React/Preact 忽略）。
-     * 未设置时客户端仍走清空再 mount（与今日默认一致，等同 remount 兼容）。
-     * - `continue` / `assert`：调用 view `hydrate(..., { mismatchMode })` 复用 SSR DOM
-     * - `remount`：清空后 mount（显式选择今日默认）
+     * 整页水合（仅 `engine: "view"` 的 Hybrid/SSR/SSG；React/Preact 忽略）。
+     * 未设置 `mismatchMode` 时客户端仍走清空再 mount。
+     * - `continue` / `assert`：调用 view `hydrate` 复用已有 DOM
+     * - `remount`：清空后 mount（显式选择默认）
+     * `when` 只在复用 DOM 时传给 view。省略或非法值等于立刻水合。
+     * 它推迟的是整页根（含布局），不是单个岛屿。
      */
     hydration?: {
       mismatchMode?: "continue" | "assert" | "remount";
+      when?: "load" | "idle" | "visible" | "interaction";
     };
     /**
      * Client route page transitions (CSR/Hybrid; also SSR/SSG after hydrate).

@@ -34,7 +34,7 @@ import {
   createDefaultErrorHtml,
   serializeJsonForInlineScript,
 } from "../utils/security.ts";
-import { normalizeMismatchMode } from "../utils/mismatch-mode.ts";
+import { appendHydrationBootstrap } from "../utils/mismatch-mode.ts";
 import {
   clientRouteComponentKey,
   resolveRouterRoutesDirPath,
@@ -125,11 +125,11 @@ export function createRendererHybrid(
     mode?: "ssr" | "csr" | "ssg" | "hybrid";
     hybrid?: RenderHybridOptions;
     csr?: RenderHybridOptions;
-    hydration?: { mismatchMode?: "continue" | "assert" | "remount" };
+    hydration?: {
+      mismatchMode?: "continue" | "assert" | "remount";
+      when?: "load" | "idle" | "visible" | "interaction";
+    };
   };
-  const mismatchMode = normalizeMismatchMode(
-    renderConfig.hydration?.mismatchMode,
-  );
 
   const hybridOptions: RenderHybridOptions = {
     clientScript: "/_client.js",
@@ -414,13 +414,7 @@ export function createRendererHybrid(
           )
         };`,
       );
-      if (mismatchMode) {
-        bootstrapStatements.push(
-          `globalThis.__DWEB_MISMATCH_MODE__ = ${
-            JSON.stringify(mismatchMode)
-          };`,
-        );
-      }
+      appendHydrationBootstrap(bootstrapStatements, renderConfig.hydration);
       appendUpgradePromptBootstrap(bootstrapStatements, config, isDev);
       const bootstrapScript = wrapInlineClientBootstrapScript(
         bootstrapStatements,

@@ -128,6 +128,13 @@ export async function world() {}
     }
     expect(err).toBeInstanceOf(ConsoleRouteNotFoundError);
     expect((err as Error).message).toMatch(/Invalid console route segment/i);
+    try {
+      await resolveConsoleRoute(routesDir, "hello:../secret");
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(ConsoleRouteNotFoundError);
+    expect((err as Error).message).toMatch(/Invalid console route segment/i);
   });
 
   it("多应用无 console/ 时应抛错", async () => {
