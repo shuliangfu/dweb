@@ -746,7 +746,7 @@
       "loadCacheDesc": "Caché en memoria de corta duración para page load()（por defecto off）。true | { ttlMs } — solo páginas anónimas de solo lectura。",
       "ssrStreamDesc": "SSR en streaming（por defecto false）。Solo engine: \"view\"。En prod，la reescritura de asset-manifest puede volver a la ruta buffered。",
       "ssgPreloadHtmlDesc": "Precargar HTML en memoria al arrancar。true usa umbrales por defecto；o { maxPages, maxSizeMb }（≈200 páginas／10 MB）。",
-      "hydrationMismatchDesc": "Estrategia de mismatch de hidratación de página completa（solo view Hybrid/SSR）：continue | assert | remount。",
+      "hydrationMismatchDesc": "Estrategia de mismatch de hidratación de página completa (view Hybrid/SSR/SSG): continue | assert | remount. when opcional: load | idle | visible | interaction.",
       "securityHeadersDesc": "Cabeceras de seguridad。Fuera de dev：cabeceras de bajo impacto ON por defecto；dev OFF；false para desactivar。true o { contentSecurityPolicy, frameOptions, ... }。CSP debe configurarse explícitamente。",
       "securityHeadersEscapeHint": "Escape：desactivar cabeceras de seguridad por defecto de producción（no recomendado）",
       "securityHeadersCspExample": "Ejemplo CSP explícito（CSP nunca se establece por defecto）",
@@ -1145,6 +1145,7 @@
   },
   "run": {
     "missingRoute": "Especifica una ruta de comando, p. ej. dweb-cli run hello/world",
+    "pickRoute": "Elige un comando",
     "usageHint": "Uso: dweb-cli run <route>/<action> [args...] [--username value] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` ya no se admite. Pon los argumentos justo después de la ruta, por ejemplo: dweb-cli run user/add --username admin",
     "notConsoleKind": "El kind de la app destino es \"{kind}\", no console (root: {root})",

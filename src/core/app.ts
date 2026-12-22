@@ -19,6 +19,7 @@ import {
   resolveAppKind,
   resolveConsoleSlim,
 } from "../types/app.ts";
+import { appendHydrationBootstrap } from "../utils/mismatch-mode.ts";
 import {
   args,
   cwd,
@@ -1500,6 +1501,10 @@ export class App extends EventEmitter implements IApp {
                 `globalThis.__DWEB_CONTAINER_ID__ = "${containerId}";`,
               );
               bootstrapStatements.push(`globalThis.__DWEB_MODE__ = "ssg";`);
+              appendHydrationBootstrap(
+                bootstrapStatements,
+                config.render?.hydration,
+              );
               bootstrapStatements.push(
                 `globalThis.__DWEB_LOADING__ = ${
                   config.render?.loading === true

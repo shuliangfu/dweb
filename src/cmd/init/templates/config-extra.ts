@@ -168,7 +168,10 @@ const EXTRA_RENDER_MULTI_WEB: ExtraLine[] = [
     null,
     '// preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },',
   ],
-  ["hydrationMismatchDesc", '// hydration: { mismatchMode: "continue" },'],
+  [
+    "hydrationMismatchDesc",
+    '// hydration: { mismatchMode: "continue", when: "idle" },',
+  ],
 ];
 
 export type ExtraSlot =
@@ -391,7 +394,7 @@ function extraTopLevelLines(profile: ExtraProfile): ExtraLine[] {
       ],
       [
         "hydrationMismatchDesc",
-        '//   hydration: { mismatchMode: "continue" },',
+        '//   hydration: { mismatchMode: "continue", when: "idle" },',
       ],
       [null, "// },"],
     );

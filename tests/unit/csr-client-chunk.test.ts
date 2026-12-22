@@ -138,4 +138,23 @@ describe("csr-client-chunk", () => {
       }),
     ).toBe("routes-RBAC01.js");
   });
+
+  it("chunkNames [name]-[hash] 时 metafile 优先于同名启发式", () => {
+    const source = "/app/src/routes/about.tsx";
+    const names = ["about-Ab12Cd34.js", "about-ZZZZZZZ.js", "_client.js"];
+    const metafile = {
+      outputs: {
+        "dist/about-Ab12Cd34.js": { entryPoint: source },
+        "dist/about-ZZZZZZZ.js": {
+          entryPoint: "src/routes/other/about.tsx",
+        },
+      },
+    };
+    expect(
+      getChunkFileNameForComponent("about", names, {
+        sourcePath: source,
+        metafile,
+      }),
+    ).toBe("about-Ab12Cd34.js");
+  });
 });

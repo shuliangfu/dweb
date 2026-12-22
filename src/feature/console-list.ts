@@ -17,7 +17,12 @@ export interface ConsoleListedCommand {
   description?: string;
 }
 
-const SKIP_EXPORTS = new Set(["meta", "__esModule"]);
+const SKIP_EXPORTS = new Set([
+  "meta",
+  "__esModule",
+  "before",
+  "after",
+]);
 
 const FALLBACK_ACTIONS = ["default", "run", "main"] as const;
 

@@ -391,7 +391,7 @@ describe("hybrid / SSR edge branches", () => {
       render: {
         engine: "preact",
         mode: "hybrid",
-        hydration: { mismatchMode: "assert" },
+        hydration: { mismatchMode: "assert", when: "idle" },
       },
       router: { routesDir: "./src/routes" },
     };
@@ -418,6 +418,8 @@ describe("hybrid / SSR edge branches", () => {
     const html = await res!.text();
     expect(html).toContain("__DATA__");
     expect(html).toContain("__DWEB_MISMATCH_MODE__");
+    expect(html).toContain("__DWEB_HYDRATE_WHEN__");
+    expect(html).toContain("idle");
     expect(html).toContain("assert");
     // no </body> → script appended at end
     expect(html.includes("</body>")).toBe(false);
@@ -550,7 +552,7 @@ export default function App(props: { children?: unknown }) {
         engine: "preact",
         mode: "ssr",
         debug: true,
-        hydration: { mismatchMode: "continue" },
+        hydration: { mismatchMode: "continue", when: "visible" },
         ssr: { hydrate: true, stream: false },
       },
       router: { routesDir: "./src/routes", debug: true },
@@ -593,6 +595,7 @@ export default function App(props: { children?: unknown }) {
     // no </head> in this fixture → routeCss inject skipped; still covers
     // prod asset replace, mismatch, routerDebug, no-</body> append.
     expect(html).toContain("__DWEB_MISMATCH_MODE__");
+    expect(html).toContain('__DWEB_HYDRATE_WHEN__ = "visible"');
     expect(html).toContain("__DWEB_ROUTER_DEBUG__");
     expect(html).toContain("app.hash.css");
     expect(html).toContain("EDGE_CSS");

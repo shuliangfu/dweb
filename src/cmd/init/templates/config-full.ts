@@ -515,7 +515,7 @@ ${extraConfigFields("routerNoRedirects", "    ")}
     // preload: true,
     // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
     /** ${$tr("init.comments.hydrationMismatchDesc")} */
-    // hydration: { mismatchMode: "continue" },
+    // hydration: { mismatchMode: "continue", when: "idle" },
   },
 
   // ========== ${$tr("init.comments.sectionBuild")} ==========
@@ -869,7 +869,7 @@ ${extraConfigFields("routerNoRedirects", "    ")}
     // preload: true,
     // preload: { depth: 1, routes: ["/*"], exclude: ["/admin"], concurrency: 6 },
     /** ${$tr("init.comments.hydrationMismatchDesc")} */
-    // hydration: { mismatchMode: "continue" },
+    // hydration: { mismatchMode: "continue", when: "idle" },
   },
 
   /** ${$tr("init.comments.buildDesc")} */

@@ -163,6 +163,7 @@
   },
   "run": {
     "missingRoute": "Specify a command route, e.g. dweb-cli run hello/world",
+    "pickRoute": "Select a command",
     "usageHint": "Usage: dweb-cli run <route>/<action> [args...] [--username value] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` is no longer supported. Put arguments directly after the route, for example: dweb-cli run user/add --username admin",
     "notConsoleKind": "Target app kind is \"{kind}\", not console (root: {root})",
@@ -762,7 +763,7 @@
       "loadCacheDesc": "Short-lived in-memory cache for page load() (default off). true | { ttlMs } — anonymous read-only pages only.",
       "ssrStreamDesc": "Streaming SSR (default false). view-engine only; prod asset-manifest rewrite may fall back to buffered path.",
       "ssgPreloadHtmlDesc": "Preload HTML into memory at startup. true uses defaults; or { maxPages, maxSizeMb } (≈200 pages / 10 MB).",
-      "hydrationMismatchDesc": "Full-page hydration mismatch strategy (view Hybrid/SSR only): continue | assert | remount.",
+      "hydrationMismatchDesc": "Full-page hydration mismatch strategy (view Hybrid/SSR/SSG): continue | assert | remount. Optional when: load | idle | visible | interaction.",
       "securityHeadersDesc": "Security response headers. Non-dev: low-breakage headers ON by default; dev OFF; false to disable. true or { contentSecurityPolicy, frameOptions, ... }. CSP must be set explicitly.",
       "securityHeadersEscapeHint": "Escape: turn off production-default security headers (not recommended)",
       "securityHeadersCspExample": "Explicit CSP example (CSP is never set by default)",

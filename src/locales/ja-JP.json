@@ -746,7 +746,7 @@
       "loadCacheDesc": "ページ load() 結果の短期メモリキャッシュ（既定オフ）。true | { ttlMs } — 匿名の読み取り専用ページ向け。",
       "ssrStreamDesc": "ストリーミング SSR（既定 false）。engine: \"view\" のみ。本番の asset-manifest 書き換えではバッファ経路にフォールバックする場合あり。",
       "ssgPreloadHtmlDesc": "起動時に HTML をメモリへ先読み。true は既定閾値；または { maxPages, maxSizeMb }（約 200 ページ／10 MB）。",
-      "hydrationMismatchDesc": "フルページ hydration 不一致戦略（view の Hybrid/SSR のみ）：continue | assert | remount。",
+      "hydrationMismatchDesc": "フルページの hydration 不一致戦略（view の Hybrid/SSR/SSG）：continue | assert | remount。任意の when：load | idle | visible | interaction。",
       "securityHeadersDesc": "セキュリティ応答ヘッダ。非 dev では低破壊ヘッダ既定 ON；dev 既定 OFF；false で明示オフ。true または { contentSecurityPolicy, frameOptions, ... }。CSP は明示設定が必要。",
       "securityHeadersEscapeHint": "エスケープ：本番既定のセキュリティヘッダをオフ（非推奨）",
       "securityHeadersCspExample": "明示的 CSP の例（CSP は既定では設定されない）",
@@ -1145,6 +1145,7 @@
   },
   "run": {
     "missingRoute": "コマンドルートを指定してください。例: dweb-cli run hello/world",
+    "pickRoute": "実行するコマンドを選択",
     "usageHint": "用法: dweb-cli run <route>/<action> [位置引数...] [--username 値] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` はもう使えません。引数はルートの直後に書いてください。例: dweb-cli run user/add --username admin",
     "notConsoleKind": "対象アプリの kind は \"{kind}\" で、console ではありません（ルート: {root}）",

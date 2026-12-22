@@ -134,9 +134,10 @@ describe("运行时工具 (runtime.ts)", () => {
       expect(args).toContain("tests/integration");
       const rt = getRuntime();
       if (rt === "node") {
-        // Node: filter/coverage 暂不支持，仅前置 --import tsx --test-force-exit
         expect(args[0]).toBe("--import");
         expect(args).toContain("--test-force-exit");
+        expect(args).toContain("--test-name-pattern=chunk");
+        expect(args).toContain("--experimental-test-coverage");
       } else {
         expect(args[0]).toBe("test");
         // Deno: --filter= / --coverage=；Bun: -t / --coverage
@@ -164,6 +165,7 @@ describe("运行时工具 (runtime.ts)", () => {
         "--import",
         "tsx",
         "--test-force-exit",
+        "--test-name-pattern=a",
         "tests",
       ]);
     });
@@ -180,6 +182,22 @@ describe("运行时工具 (runtime.ts)", () => {
       );
       expect(bunArgs).toContain("--coverage");
       expect(bunArgs.some((a) => a.startsWith("--coverage="))).toBe(false);
+      const nodeArgs = getTestArgs(
+        { paths: ["tests"], coverage: "cov-out" },
+        "node",
+      );
+      expect(nodeArgs).toContain("--experimental-test-coverage");
+      expect(nodeArgs.some((a) => a.includes("cov-out"))).toBe(false);
+      const nodeOff = getTestArgs(
+        { paths: ["tests"], coverage: false },
+        "node",
+      );
+      expect(nodeOff).toEqual([
+        "--import",
+        "tsx",
+        "--test-force-exit",
+        "tests",
+      ]);
     });
 
     it("Deno reporter junit + reportOut 应映射 --reporter / --junit-path", () => {

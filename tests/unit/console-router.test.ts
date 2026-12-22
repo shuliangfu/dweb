@@ -43,6 +43,12 @@ describe("console-router", () => {
       expect(splitConsoleRoute("hello/world")).toEqual(["hello", "world"]);
       expect(splitConsoleRoute("/crond/start/")).toEqual(["crond", "start"]);
       expect(splitConsoleRoute("ping")).toEqual(["ping"]);
+      expect(splitConsoleRoute("hello:world")).toEqual(["hello", "world"]);
+      expect(splitConsoleRoute("/user:add/extra/")).toEqual([
+        "user",
+        "add",
+        "extra",
+      ]);
     });
   });
 
@@ -53,6 +59,17 @@ describe("console-router", () => {
         `export async function world() {}\n`,
       );
       const r = await resolveConsoleRoute(routesDir, "hello/world");
+      expect(r.filePath).toBe(join(routesDir, "hello.ts"));
+      expect(r.action).toBe("world");
+      expect(r.routeName).toBe("hello/world");
+    });
+
+    it("冒号路由与斜杠等价：hello:world", async () => {
+      await writeTextFile(
+        join(routesDir, "hello.ts"),
+        `export async function world() {}\n`,
+      );
+      const r = await resolveConsoleRoute(routesDir, "hello:world");
       expect(r.filePath).toBe(join(routesDir, "hello.ts"));
       expect(r.action).toBe("world");
       expect(r.routeName).toBe("hello/world");
@@ -164,6 +181,27 @@ describe("console-router", () => {
         { name: "cache/clear" } as ConsoleContext,
       );
       expect(code).toBe(0);
+    });
+
+    it("before 和 after 不是可执行动作", async () => {
+      await ensureDir(join(routesDir, "ctx"));
+      await writeTextFile(
+        join(routesDir, "ctx", "hooks.ts"),
+        `export function before() {}
+export function run() { return 0; }
+`,
+      );
+      const resolved = await resolveConsoleRoute(routesDir, "ctx/hooks/before");
+      let err: unknown;
+      try {
+        await invokeConsoleAction(
+          resolved,
+          { name: "ctx/hooks/before" } as ConsoleContext,
+        );
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ConsoleActionNotFoundError);
     });
 
     it("方法不存在时抛 ConsoleActionNotFoundError", async () => {

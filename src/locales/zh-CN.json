@@ -163,6 +163,7 @@
   },
   "run": {
     "missingRoute": "请指定命令路由，例如: dweb-cli run hello/world",
+    "pickRoute": "请选择要执行的命令",
     "usageHint": "用法: dweb-cli run <route>/<action> [位置参数...] [--username 值] [-a console] [--list] [--timeout ms]",
     "doubleDashRemoved": "`--` 已不再支持。请把参数直接写在路由后面，例如: dweb-cli run user/add --username admin",
     "notConsoleKind": "目标应用 kind 为 \"{kind}\"，不是 console（根目录: {root}）",
@@ -762,7 +763,7 @@
       "loadCacheDesc": "页面 load() 结果短期内存缓存（默认关）。true | { ttlMs } — 仅适合匿名只读页。",
       "ssrStreamDesc": "流式 SSR（默认 false）。仅 engine: \"view\" 生效；生产若需 asset-manifest 路径重写可能回退为缓冲。",
       "ssgPreloadHtmlDesc": "启动时预读 HTML 到内存。true 用默认阈值；或 { maxPages, maxSizeMb }（默认约 200 页、10 MB）。",
-      "hydrationMismatchDesc": "整页水合错位策略（仅 view 的 Hybrid/SSR）。continue | assert | remount。",
+      "hydrationMismatchDesc": "整页水合错位策略（view 的 Hybrid/SSR/SSG）：continue | assert | remount。可选 when：load | idle | visible | interaction。",
       "securityHeadersDesc": "安全响应头。非 dev 默认开低破坏头；dev 默认关；false 显式关。true 或 { contentSecurityPolicy, frameOptions, referrerPolicy, permissionsPolicy, headers }。CSP 须显式配置。",
       "securityHeadersEscapeHint": "逃生：关闭生产默认安全头（不推荐）",
       "securityHeadersCspExample": "显式 CSP 示例（CSP 不会默认写入）",

@@ -38,7 +38,7 @@ import {
   serializeJsonForInlineScript,
 } from "../utils/security.ts";
 import { $tr } from "../utils/i18n.ts";
-import { normalizeMismatchMode } from "../utils/mismatch-mode.ts";
+import { appendHydrationBootstrap } from "../utils/mismatch-mode.ts";
 import {
   clientRouteComponentKey,
   resolveRouterRoutesDirPath,
@@ -138,13 +138,13 @@ export function createRendererSSR(
     engine?: "react" | "preact" | "view";
     ssr?: { hydrate?: boolean; stream?: boolean };
     loadCache?: boolean | { ttlMs?: number };
-    hydration?: { mismatchMode?: "continue" | "assert" | "remount" };
+    hydration?: {
+      mismatchMode?: "continue" | "assert" | "remount";
+      when?: "load" | "idle" | "visible" | "interaction";
+    };
   };
   const loadCacheTtlMs = resolveLoadCacheTtl(renderConfig);
   const engine = renderConfig.engine ?? "preact";
-  const mismatchMode = normalizeMismatchMode(
-    renderConfig.hydration?.mismatchMode,
-  );
   const routerConfig = (config.router || {}) as { routesDir?: string };
   const routesDirPath = resolveRouterRoutesDirPath(
     cwd(),
@@ -422,13 +422,10 @@ export function createRendererSSR(
             )
           };`,
         );
-        if (mismatchMode) {
-          bootstrapStatements.push(
-            `globalThis.__DWEB_MISMATCH_MODE__ = ${
-              JSON.stringify(mismatchMode)
-            };`,
-          );
-        }
+        appendHydrationBootstrap(
+          bootstrapStatements,
+          renderConfig.hydration,
+        );
         appendUpgradePromptBootstrap(
           bootstrapStatements,
           resolvedConfig,

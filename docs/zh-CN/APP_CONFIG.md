@@ -177,7 +177,7 @@ const config: AppConfig = {
     /** 客户端路由切页共用效果；页面可 export const transition 覆盖。见「客户端页面切换效果」。 */
     // transition: "push",
     // transition: { type: "circular-reveal", durationMs: 420, origin: "50% 50%" },
-    // hydration: { mismatchMode: "continue" },
+    // hydration: { mismatchMode: "continue", when: "idle" },
     /** 页面 load() 结果短期内存缓存，默认关闭；true 或 { ttlMs }（默认 1s）。仅适合匿名只读页。 */
     // loadCache: false,
     /** CSR 全屏加载遮罩 #dweb-loading-overlay，默认关闭；true 才显示，开启后 _loading.tsx 才生效。见「CSR 加载状态」。 */
@@ -470,6 +470,11 @@ export default config;
   - `continue`／`assert`：走 view `hydrate` 复用 SSR DOM；`remount`：清空再
     mount。
   - **React／Preact 不支持**（忽略）。
+- **`render.hydration.when`**（`"load" | "idle" | "visible" | "interaction"`，
+  **仅 View**）：整页根（含布局）调用 view `hydrate` 的时机。SSR、hybrid、SSG
+  都会注入 `globalThis.__DWEB_HYDRATE_WHEN__`。省略或非法值不注入，仍立刻水合。
+  只有 `mismatchMode` 为 `continue` 或 `assert`（复用服务端 DOM）时才会把
+  `when` 传给 `hydrate`。`load` 也是立刻水合。**React／Preact 忽略该字段。**
 
 两选项均依赖客户端使用 `@dreamer/router@^1.0.10`（由生成代码引入），以便在启用
 hydrate 时链接使用整页跳转而非客户端路由。
@@ -626,9 +631,9 @@ export const transition = async function (ctx: PageContext) {
 
 **配置方式**：在 `AppConfig` 中设置 `render.engine: "view"`。客户端构建将使用
 `@dreamer/render/client/view` 进行水合与 CSR，无需单独「View
-初始化」步骤，框架会自动接入适配器。可选 `render.hydration.mismatchMode`（仅
-View；见上文「SSR/SSG 客户端激活」）控制 Hybrid/SSR 首屏清空再 mount 或走
-`hydrate`。
+初始化」步骤，框架会自动接入适配器。可选 `render.hydration.mismatchMode` 与
+`render.hydration.when`（仅 View；见上文「SSR/SSG 客户端激活」）控制
+Hybrid/SSR/SSG 首屏清空再 mount 或走 `hydrate`，以及何时水合。
 
 **会话**：需要状态化应用时，可将 View 与
 `config.session`（`@dreamer/session`）搭配使用。配置 `session` 后，在
@@ -657,7 +662,8 @@ View；见上文「SSR/SSG 客户端激活」）控制 Hybrid/SSR 首屏清空�
 | `render.ssg.dynamicRoutes`      | Record<string, string[]>                                    | 动态路由按参数展开                                                                                                                                   |
 | `render.ssg.hydrate`            | boolean                                                     | SSG 客户端激活，默认 true                                                                                                                            |
 | `render.ssg.preloadHtml`        | boolean \| `{ maxPages?: number; maxSizeMb?: number }`      | 启动时预读 HTML 到内存                                                                                                                               |
-| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                       | 仅 View 的整页水合错位策略                                                                                                                           |
+| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                       | 仅 View 的整页水合错位策略。未设置仍清空再 mount                                                                                                      |
+| `render.hydration.when`         | `"load" \| "idle" \| "visible" \| "interaction"`            | 整页根（含布局）的水合时机。只在 `continue` 或 `assert` 时生效。省略则立刻水合。React／Preact 忽略                                                    |
 | `render.transition`             | 效果名 \| `{ type?, name?, durationMs?, easing?, origin? }` | 客户端切页共用效果                                                                                                                                   |
 | `render.loading`                | boolean                                                     | CSR 全屏加载遮罩 `#dweb-loading-overlay`，**默认关闭**；只有 `true` 才显示，关闭时 `_loading` 不生效                                                 |
 | `render.preload`                | boolean \| `{ routes, depth?, exclude?, concurrency? }`     | CSR 路由页面模块预加载，**默认关闭**；`true` 开启并预加载其余全部页面；写成对象时 `routes` 必须写，没写的 `depth`、`exclude`、`concurrency` 都不限制 |

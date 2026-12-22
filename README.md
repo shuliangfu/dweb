@@ -435,7 +435,9 @@ export async function POST(ctx: ApiContext) {
 
 ```bash
 # Console app (kind=console) — no HTTP listen
+dweb-cli run                  # TTY: arrow-key menu; pipe: exit 2
 dweb-cli run hello/world
+dweb-cli run hello:world      # same route as hello/world
 dweb-cli run --list
 dweb-cli run user/add admin admin@qq.com 13800138000
 dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
@@ -457,9 +459,11 @@ export const meta = {
 
 /** Default action handler (supports default, run, or main) */
 export async function run(ctx: ConsoleContext): Promise<void> {
-  ctx.log.info("Executing command with args:", ctx.args);
-  const force = ctx.options.force ?? false;
-  // Available: ctx.args, ctx.options, ctx.app, ctx.log, ctx.signal, ctx.cwd
+  const name = await ctx.inputOption("name", "Name: ");
+  const email = await ctx.inputArg(0, "Email: ");
+  if (!await ctx.confirmFlag("yes", "Continue?")) return;
+  ctx.success(`${name} <${email}>`);
+  ctx.table([{ name, email }]);
 }
 ```
 
@@ -484,7 +488,10 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 }
 ```
 
-See also `examples/app-kinds/multi-web-api-console`.
+See also `examples/app-kinds/multi-web-api-console`. Its `ctx/args`, `ctx/ask`,
+`ctx/print`, `ctx/table`, `ctx/spinner`, and `ctx/color` commands call every
+method on `ConsoleContext`. `ctx/fields` prints the context and CLI shapes.
+`ctx/hooks` shows `before`, `after`, and a numeric exit code.
 
 `dweb-cli run` loads `console/main.ts` when it exports an `App`. Configure
 middleware and plugins there, and/or in `console/config` with the same top-level
@@ -511,6 +518,96 @@ app.use(tag);
 
 export default app;
 ```
+
+### Console context
+
+`dweb-cli run` builds one `ConsoleContext` and passes it to the action.
+Command-line values stay on `args` and `options`. Helpers read them first and
+ask only when the value is missing. `@dreamer/console` prompt, output, table,
+progress, spinner, and color helpers are methods on the same object, with the
+same signatures. The console package's own command parser is not on `ctx`.
+
+| Helper         | Behavior                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `arg(index)`   | Positional argument, or `undefined`                                                                |
+| `option(name)` | Parsed `--name` value (`true` for a bare flag, string when a value was given)                      |
+| `flag(name)`   | `true` only when the option is boolean `true`. `--name Ada` is not a flag                          |
+| `inputArg`     | Return a non-empty positional value, otherwise `input()`                                           |
+| `inputOption`  | Return a non-empty string or finite number option, otherwise `input()`. A boolean flag is not text |
+| `confirmFlag`  | Return an existing `true` or `false` option, otherwise `confirm()`                                 |
+
+A validator that returns a message throws `Error` with that message. If
+`ctx.signal` is already aborted (`--timeout`), prompt methods throw `AbortError`
+before reading the keyboard.
+
+**Ask**
+
+| Method                  | Behavior                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `prompt`                | One line. Second argument hides input. Optional default and timeout |
+| `input`                 | Text, with an optional validator and required flag                  |
+| `inputPassword`         | Hidden password, minimum length, then confirm                       |
+| `inputEmail`            | Email check                                                         |
+| `inputUsername`         | Length and `[A-Za-z0-9_]`                                           |
+| `inputNumber`           | Number, with optional min and max                                   |
+| `confirm`               | Yes/no. Default is no                                               |
+| `select`                | Numbered single choice. Returns a 0-based index                     |
+| `multiSelect`           | Comma-separated numbers. Optional min and max counts                |
+| `pause`                 | Wait for Enter                                                      |
+| `interactiveMenu`       | Arrow keys. Falls back to numbers when raw mode is unavailable      |
+| `interactiveMultiMenu`  | Space toggles, Enter confirms                                       |
+| `interactiveMenuSearch` | Filter by typing, then arrows and Enter                             |
+
+**Print**
+
+| Method          | Behavior                |
+| --------------- | ----------------------- |
+| `success`       | Green check line        |
+| `error`         | Red cross on stderr     |
+| `warning`       | Yellow warning          |
+| `info`          | Blue info line          |
+| `title`         | Cyan heading            |
+| `separator`     | Horizontal rule         |
+| `keyValue`      | One key and value       |
+| `keyValuePairs` | Several keys and values |
+| `list`          | Bulleted lines          |
+| `numberedList`  | Numbered lines          |
+
+**Table and progress**
+
+| Method                  | Behavior                                      |
+| ----------------------- | --------------------------------------------- |
+| `table`                 | Rows of objects. Optional columns and borders |
+| `keyValueTable`         | Two-column key/value table                    |
+| `progressBar`           | One progress line                             |
+| `progressBarLive`       | Redraw the progress line in place             |
+| `progressBarLiveFinish` | End the live progress line with a newline     |
+
+**Spinner**
+
+| Method           | Behavior                      |
+| ---------------- | ----------------------------- |
+| `startSpinner`   | Start the braille spinner     |
+| `stopSpinner`    | Stop it without a result line |
+| `succeedSpinner` | Stop and print a success line |
+| `failSpinner`    | Stop and print a failure line |
+
+**Color and cursor**
+
+| Method           | Behavior                                      |
+| ---------------- | --------------------------------------------- |
+| `colors`         | ANSI color codes                              |
+| `colorize`       | Color a string when the terminal allows color |
+| `stripAnsiCodes` | Remove color codes                            |
+| `shouldUseColor` | Whether color output is enabled               |
+| `clearScreen`    | Clear the terminal                            |
+| `hideCursor`     | Hide the cursor                               |
+| `showCursor`     | Show the cursor                               |
+| `moveCursor`     | Move to a 1-based row and column              |
+| `clearLine`      | Clear the current line                        |
+
+`ctx.log` remains the application logger. `ctx.success` and `ctx.error` are the
+styled console lines above.
 
 Directory-level `_middleware.ts` files under `routes/` apply to commands in that
 folder and below (root to leaf), just like HTTP. A middleware can wrap `next()`
@@ -1985,25 +2082,25 @@ manual reload.
 
 ### Type exports
 
-| Type                | Description                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------- |
-| `AppConfig`         | App config interface                                                                   |
-| `AppKind`           | App kind union ("web" \| "api" \| "console")                                           |
-| `IApp`              | App interface                                                                          |
-| `AppPlugin`         | Plugin type                                                                            |
-| `AppMiddleware`     | Middleware type                                                                        |
-| `AppStage`          | Lifecycle stage                                                                        |
-| `Context`           | Route middleware context (HttpContext alias)                                           |
-| `Next`              | Middleware next type                                                                   |
-| `SocketConfig`      | Real-time config (socketio \| websocket)                                               |
-| `ConsoleContext`    | Console route context (args, options, app, log, signal, cwd)                           |
-| `ConsoleMiddleware` | Global console middleware type                                                         |
-| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                         |
-| `LoadContext`       | Page/SSR data loader context (load(ctx))                                               |
-| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it |
-| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                             |
-| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                     |
-| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                        |
+| Type                | Description                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `AppConfig`         | App config interface                                                                                              |
+| `AppKind`           | App kind union ("web" \| "api" \| "console")                                                                      |
+| `IApp`              | App interface                                                                                                     |
+| `AppPlugin`         | Plugin type                                                                                                       |
+| `AppMiddleware`     | Middleware type                                                                                                   |
+| `AppStage`          | Lifecycle stage                                                                                                   |
+| `Context`           | Route middleware context (HttpContext alias)                                                                      |
+| `Next`              | Middleware next type                                                                                              |
+| `SocketConfig`      | Real-time config (socketio \| websocket)                                                                          |
+| `ConsoleContext`    | Console route context: args, options, arg/option/flag, and @dreamer/console prompts, output, tables, and progress |
+| `ConsoleMiddleware` | Global console middleware type                                                                                    |
+| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                    |
+| `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                          |
+| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it                            |
+| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                                                        |
+| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                                                |
+| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                                                   |
 
 ---
 
@@ -2011,27 +2108,35 @@ manual reload.
 
 Use via `dweb-cli` or `deno task`:
 
-| Command           | Description                                                 | Common options                                                                                                                                                              |
-| ----------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init [appName]`  | Create project                                              | `--beta` use beta deps                                                                                                                                                      |
-| `dev`             | Start dev server                                            | `-a, --app` app name (multi-app)                                                                                                                                            |
-| `build`           | Build for production                                        | `-a, --app` app name                                                                                                                                                        |
-| `start`           | Start production                                            | `-a, --app` app name                                                                                                                                                        |
-| `preview`         | Preview build                                               | `-p, --port` port; `-a, --app` app                                                                                                                                          |
-| `run <routePath>` | Run console command (routes/<route>/<action>)               | `-a, --app` app name; `-l, --list [module]` list commands; `--timeout <ms>` execution timeout (exit code 124); `-- <passthrough>`                                           |
-| `generate (g)`    | Code generation                                             | `-t, --type` type; `-n, --name` name; `-a, --app` app                                                                                                                       |
-| `test`            | Run tests (host launcher; write cases with `@dreamer/test`) | `-a/--app`; `--unit` / `--integration` / `--e2e`; `-f/--filter`; `--coverage`; `--runtime deno\|bun`; `--report json,md,html`; `--report-dir <dir>`; `--verbose`; path args |
-| `lint`            | Lint                                                        | -                                                                                                                                                                           |
-| `fmt`             | Format                                                      | -                                                                                                                                                                           |
-| `clean`           | Clean build output                                          | -                                                                                                                                                                           |
-| `update`          | Update deps & lockfile                                      | `--latest`, `--interactive`                                                                                                                                                 |
-| `db migrate (m)`  | Database migration                                          | `-a, --action` up/down; `-n, --name`                                                                                                                                        |
-| `db seed`         | Database seed                                               | -                                                                                                                                                                           |
-| `db status`       | Database status                                             | -                                                                                                                                                                           |
-| `upgrade`         | Upgrade dweb deps                                           | `--beta` use beta                                                                                                                                                           |
+| Command          | Description                                                                                                                 | Common options                                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init [appName]` | Create project                                                                                                              | `--beta` use beta deps                                                                                                                                                        |
+| `dev`            | Start dev server                                                                                                            | `-a, --app` app name (multi-app)                                                                                                                                              |
+| `build`          | Build for production                                                                                                        | `-a, --app` app name                                                                                                                                                          |
+| `start`          | Start production                                                                                                            | `-a, --app` app name                                                                                                                                                          |
+| `preview`        | Preview build                                                                                                               | `-p, --port` port; `-a, --app` app                                                                                                                                            |
+| `run [route]`    | Run a console command. `hello:world` matches `hello/world`. No route opens an arrow-key menu on a TTY and exits 2 otherwise | `-a, --app`; `-l, --list [module]`; `--timeout <ms>` (exit 124). A bare `--` is rejected. Command flags follow the route                                                      |
+| `generate (g)`   | Code generation                                                                                                             | `-t, --type` type; `-n, --name` name; `-a, --app` app                                                                                                                         |
+| `test`           | Run tests (host launcher; write cases with `@dreamer/test`)                                                                 | `-a/--app`; `--unit` / `--integration` / `--e2e`; `-f/--filter`; `--coverage`; `--runtime deno\|bun\|node`; `--report` (Deno and Bun); `--report-dir`; `--verbose`; path args |
+| `lint`           | Lint                                                                                                                        | -                                                                                                                                                                             |
+| `fmt`            | Format                                                                                                                      | -                                                                                                                                                                             |
+| `clean`          | Clean build output                                                                                                          | -                                                                                                                                                                             |
+| `update`         | Update deps & lockfile                                                                                                      | `--latest`, `--interactive`                                                                                                                                                   |
+| `db migrate (m)` | Database migration                                                                                                          | `-a, --action` up/down; `-n, --name`                                                                                                                                          |
+| `db seed`        | Database seed                                                                                                               | -                                                                                                                                                                             |
+| `db status`      | Database status                                                                                                             | -                                                                                                                                                                             |
+| `upgrade`        | Upgrade dweb deps                                                                                                           | `--beta` use beta                                                                                                                                                             |
 
 **generate types**: `route (r)`, `api (a)`, `model (m)`, `service (s)`,
 `console (c)`.
+
+**`dweb-cli run`**: put arguments after the route, for example
+`dweb-cli run user/add --username admin`. Short flags such as `-f` are boolean.
+
+**`dweb-cli test`**: `--filter` and `--coverage` work on Deno, Bun, and Node. On
+Node, `--filter` maps to `--test-name-pattern` and `--coverage` maps to
+`--experimental-test-coverage` (a coverage directory is not forwarded). Node
+does not support `--reporter`. The Node runner stays in the main process.
 
 ---
 
@@ -2125,64 +2230,58 @@ GitHub Actions CI on `dev` was also green.
 
 ## Examples dependencies
 
-All packages under `examples/` (view / react / preact / app-kinds) pin current
-`@dreamer/*` ranges used by this repo (e.g. `@dreamer/view@^3.1.3`,
-`@dreamer/render@^1.5.6`, react `^19.3.1`, preact `^11.2.0`). The dweb workspace
-root `deno.json` sets `minimumDependencyAge: 0` (members cannot set this field)
-so freshly published JSR builds install immediately; new apps from `dweb init`
-get the same in their own `deno.json`, and `dweb update` passes
+This package depends on `@dreamer/view@^3.2.0`, `@dreamer/render@^1.5.7`,
+`@dreamer/console@^1.1.4`, and `@dreamer/runtime-adapter@^1.2.5`. Trees under
+`examples/` uses the same ranges: `@dreamer/view@^3.2.0`,
+`@dreamer/render@^1.5.7`, `@dreamer/console@^1.1.4`,
+`@dreamer/runtime-adapter@^1.2.5`, react `^19.3.1`, and preact `^11.3.0`. The
+dweb workspace root `deno.json` sets `minimumDependencyAge: 0` (members cannot
+set this field) so freshly published JSR builds install immediately; new apps
+from `dweb init` get the same in their own `deno.json`, and `dweb update` passes
 `--min-dep-age=0`. **You may pin any versions you need** in each example’s
 `deno.json` / `package.json` (exact or range); the trees are starting points,
 not locks.
 
 ## Preact versions
 
-- **Scaffold / this package** pin **preact ^11.2.0** with
-  `preact-render-to-string@6.8.3`, aligned to `@dreamer/render@^1.5.6` (Preact
+- **Scaffold / this package** pin **preact ^11.3.0** with
+  `preact-render-to-string@6.8.4`, aligned to `@dreamer/render@^1.5.7` (Preact
   11). Prefer **one Preact major per app**.
-- See `render.hydration.mismatchMode` in
-  [APP_CONFIG](./docs/en-US/APP_CONFIG.md) for view 3.0 assert/remount vs
-  explicit `continue`.
+- See `render.hydration.mismatchMode` and `render.hydration.when` in
+  [APP_CONFIG](./docs/en-US/APP_CONFIG.md). Unset mismatch mode still wipes and
+  mounts. `when` is optional and delays the whole view page only when reusing
+  the server DOM.
 
 ## 📋 Changelog
 
-### [3.15.1] - 2026-12-17
-
-### Changed
-
-- **init deploy script synced**: generated `deploy.sh` upgrades a running
-  container when deploy state cannot be read, and accepts compose interpolation
-  `${VAR:?}` and `${VAR?}`.
-- **test nginx sync is optional**: only when `SHARED_NGINX_CONF_DIR` is set
-  does the script copy `runtime/deploy/nginx-test/<project>.conf` into that
-  directory.
-- **single-app names use the project name**: the compose service,
-  `container_name`, and `image` are the project name, so the container is not
-  `project-service-1` and the image is not `project-project`. `down all` and
-  `rmi all` also remove a locally built image that has an explicit name.
-
-### [3.15.0] - 2026-12-15
+### [3.16.0] - 2026-12-22
 
 ### Added
 
-- **init generates `deploy.sh`**: creating a project writes the deploy script
-  without comments. Its output follows the current dweb language. The script is
-  not written on Windows.
-- **init generates `README.md`**: startup and deployment notes, in Chinese and
-  English only. The notes say the default `expose` does not publish a host port.
-  For direct host access, change `expose` to `ports`. A published host port
-  cannot be used with a rolling upgrade.
-- **init adds `@dreamer/storage`**: generated `deno.json`, and `package.json`
-  for Bun and Node, include this dependency. The version is the latest on JSR.
+- **Console context** includes the `@dreamer/console` ask, print, table,
+  progress, spinner, and color helpers listed under
+  [Console context](#console-context). `arg`, `option`, `flag`, `inputArg`,
+  `inputOption`, and `confirmFlag` read command-line values first. Example
+  commands live in `examples/app-kinds/multi-web-api-console` (`ctx/args`,
+  `ctx/fields`, `ctx/hooks`, `ctx/ask`, `ctx/print`, `ctx/table`, `ctx/spinner`,
+  `ctx/color`).
+- **`render.hydration.when`**: `load`, `idle`, `visible`, or `interaction` for
+  the whole view page. Omit it and hydration stays immediate.
+- **`dweb-cli run`**: no route opens an arrow-key menu on a TTY. `hello:world`
+  matches `hello/world`.
 
 ### Changed
 
-- **init `docker-compose.yml` uses rolling upgrades**: no fixed
-  `container_name`, `ports` is replaced by `expose`, `stop_grace_period` is 15
-  seconds, and the health check reads both `/proc/net/tcp` and
-  `/proc/net/tcp6`. The single-app service is named `app`.
-- **`deno.lock` is committed**: the repository `.gitignore` and the init
-  `.gitignore` template no longer ignore `deno.lock`.
+- **Dependencies**: `@dreamer/console` `^1.1.4`, `@dreamer/runtime-adapter`
+  `^1.2.5`, `@dreamer/view` `^3.2.0`, `@dreamer/render` `^1.5.7`, `cssnano`
+  `^10.2.0`. Examples use the same ranges, including preact `^11.3.0`, postcss
+  `^8.5.35`, and autoprefixer `^10.7.1`.
+- **Node `dweb test`**: `--filter` and `--coverage` map to `--test-name-pattern`
+  and `--experimental-test-coverage`.
+
+### Fixed
+
+- **`dweb-cli run --list`**: `before` and `after` are hooks, not commands.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).
