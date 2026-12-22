@@ -7,6 +7,51 @@
 
 ---
 
+## [Unreleased]
+
+### 新增
+
+- **控制台上下文**：`ConsoleContext` 挂上命令里能用的 `@dreamer/console` 方法。
+  询问：`prompt`、`input`、`inputPassword`、`inputEmail`、`inputUsername`、
+  `inputNumber`、`confirm`、`select`、`multiSelect`、`pause`、`interactiveMenu`、
+  `interactiveMultiMenu`、`interactiveMenuSearch`。输出：`success`、`error`、
+  `warning`、`info`、`title`、`separator`、`keyValue`、`keyValuePairs`、`list`、
+  `numberedList`。表格和进度：`table`、`keyValueTable`、`progressBar`、
+  `progressBarLive`、`progressBarLiveFinish`。旋转指示：`startSpinner`、
+  `stopSpinner`、`succeedSpinner`、`failSpinner`。颜色和光标：`colors`、
+  `colorize`、`stripAnsiCodes`、`shouldUseColor`、`clearScreen`、`hideCursor`、
+  `showCursor`、`moveCursor`、`clearLine`。
+- **控制台参数**：`arg`、`option`、`flag` 读取命令行上已有的值。`inputArg`、
+  `inputOption`、`confirmFlag` 优先用这些值，没有再询问。`ctx.signal` 已取消时，
+  询问方法在读键盘前抛出 `AbortError`。示例
+  `examples/app-kinds/multi-web-api-console` 的 `ctx/args`、`ctx/fields`、
+  `ctx/hooks`、`ctx/ask`、`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color`
+  会逐个调用。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示模块
+  `before` / `after` 和数字退出码。
+- **`render.hydration.when`**：可选 `load`、`idle`、`visible`、`interaction`，
+  作用于整页 view 根（含布局）。SSR、hybrid、SSG 注入 `__DWEB_HYDRATE_WHEN__`。
+  只有 `mismatchMode` 为 `continue` 或 `assert` 时才传给 view `hydrate`。省略则
+  立刻水合。React 和 Preact 忽略它。默认仍是清空再 mount。
+- **不带路由的 `dweb-cli run`**：交互终端弹出与 `--list` 相同的方向键菜单。管道
+  仍以退出码 2 结束。
+- **冒号路由**：`hello:world` 与 `hello/world` 相同。
+
+### 变更
+
+- **依赖**：`@dreamer/console` `^1.1.4`、`@dreamer/runtime-adapter` `^1.2.5`、
+  `@dreamer/view` `^3.2.0`、`@dreamer/render` `^1.5.7`、`cssnano` `^10.2.0`。
+  示例的 `deno.json` 与 `package.json` 使用同一范围，并升到
+  `@dreamer/middlewares` `^1.1.3`、`@dreamer/plugins` `^1.3.0`、
+  `@dreamer/router` `^1.2.4`、preact `^11.3.0`、`preact-render-to-string@6.8.4`。
+- **Node 的 `dweb test`**：`--filter` 映射为 `--test-name-pattern`，`--coverage`
+  映射为 `--experimental-test-coverage`。测试仍在主进程执行。Node 仍不支持
+  `--reporter`。
+
+### 修复
+
+- **`dweb-cli run --list`**：模块的 `before`、`after` 钩子不再被列成命令。
+  `dweb-cli run <模块>/before` 和 `<模块>/after` 也不是动作。
+
 ## [3.15.1] - 2026-12-17
 
 ### 变更
@@ -26,8 +71,8 @@
 - **init 生成 `deploy.sh`**：创建项目时写入部署脚本，脚本不含注释，输出文字按
   dweb 当前语言。Windows 上不生成该脚本。
 - **init 生成 `README.md`**：写入启动和部署说明，只提供中文和英文。文档说明
-  默认使用 `expose`，宿主机不能直接打开映射端口；若要直接访问，把 `expose`
-  改成 `ports`。映射宿主机端口后不能滚动升级。
+  默认使用 `expose`，宿主机不能直接打开映射端口；若要直接访问，把 `expose` 改成
+  `ports`。映射宿主机端口后不能滚动升级。
 - **init 加入 `@dreamer/storage`**：生成的 `deno.json` 以及 Bun、Node 使用的
   `package.json` 都会写入该依赖，版本从 JSR 获取最新版。
 
@@ -44,17 +89,18 @@
 
 - **客户端切页的 loading 关闭时机**：点击链接开始切换页面时显示 loading。
   当前路由已有 `/__data` 缓存时，先渲染缓存数据并立即关闭 loading；没有缓存时，
-  等到 `/__data` 返回并完成渲染后再关闭。再次点击当前页，或只改 hash，不闪 loading。
+  等到 `/__data` 返回并完成渲染后再关闭。再次点击当前页，或只改 hash，不闪
+  loading。
 - **自定义 `_loading` 导致生成的客户端脚本无法构建**：非 view 引擎挂载自定义
   loading 时含有 `await`，但函数不是 async。现已改为 async。
 
 ### 变更
 
-- **`/__data` 按路由缓存**：客户端导航的 `/__data` 结果用 `@dreamer/storage`
-  的 localStorage 保存，键按当前路由的 pathname 和 search 区分。再次进入同一路由时
+- **`/__data` 按路由缓存**：客户端导航的 `/__data` 结果用 `@dreamer/storage` 的
+  localStorage 保存，键按当前路由的 pathname 和 search 区分。再次进入同一路由时
   先显示缓存数据，新的 `/__data` 返回后再替换为新数据并更新缓存。
-- **依赖**：`@dreamer/middlewares` 升到 `^1.1.3`，`@dreamer/test` 升到 `^1.2.6`，
-  Playwright 升到 `1.66.0`，`cssnano` 升到 `^10.1.1`，
+- **依赖**：`@dreamer/middlewares` 升到 `^1.1.3`，`@dreamer/test` 升到
+  `^1.2.6`， Playwright 升到 `1.66.0`，`cssnano` 升到 `^10.1.1`，
   `preact-render-to-string` 升到 `6.8.4`，`chart.js` 升到 `4.6.3`。
 
 ## [3.14.1] - 2026-12-14

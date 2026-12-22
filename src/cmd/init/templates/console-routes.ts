@@ -13,7 +13,9 @@ export function getConsoleHelloTs(): string {
  * 用法:
  *   dweb-cli run hello/world Ada
  *   dweb-cli run hello/world --name Ada
- * 位置参数在 ctx.args，--name 这类选项在 ctx.options。
+ * 位置参数：ctx.arg(0) 或 ctx.args。选项：ctx.option("name")、ctx.flag("force")。
+ * 命令行没给时再用 ctx.inputArg / ctx.inputOption / ctx.confirmFlag，
+ * 或直接 ctx.input、ctx.confirm、ctx.select、ctx.table 等控制台方法。
  * 框架选项：-a/--app、-l/--list、--timeout。
  */
 

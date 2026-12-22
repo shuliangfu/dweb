@@ -183,6 +183,27 @@ describe("console-router", () => {
       expect(code).toBe(0);
     });
 
+    it("before 和 after 不是可执行动作", async () => {
+      await ensureDir(join(routesDir, "ctx"));
+      await writeTextFile(
+        join(routesDir, "ctx", "hooks.ts"),
+        `export function before() {}
+export function run() { return 0; }
+`,
+      );
+      const resolved = await resolveConsoleRoute(routesDir, "ctx/hooks/before");
+      let err: unknown;
+      try {
+        await invokeConsoleAction(
+          resolved,
+          { name: "ctx/hooks/before" } as ConsoleContext,
+        );
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ConsoleActionNotFoundError);
+    });
+
     it("方法不存在时抛 ConsoleActionNotFoundError", async () => {
       await writeTextFile(
         join(routesDir, "hello.ts"),

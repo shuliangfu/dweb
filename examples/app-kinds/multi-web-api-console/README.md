@@ -2,11 +2,11 @@
 
 Minimal **AppKind** smoke example: one project with three apps.
 
-| App        | `kind`    | How to run                                                                                                           |
-| ---------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `web/`     | `web`     | `deno task dev:web`                                                                                                  |
-| `api/`     | `api`     | `deno task dev:api` → `GET /hello`                                                                                   |
-| `console/` | `console` | `deno task run:hello` / `deno task run:team` / `deno task run:staff` / `deno task run:whoami` / `deno task run:list` |
+| App        | `kind`    | How to run                                                                                                                                                                  |
+| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web/`     | `web`     | `deno task dev:web`                                                                                                                                                         |
+| `api/`     | `api`     | `deno task dev:api` → `GET /hello`                                                                                                                                          |
+| `console/` | `console` | `deno task run:hello` / `deno task run:hello:world2` / `deno task run:team` / `deno task run:staff` / `deno task run:whoami` / `deno task run:list` / `deno task run:ctx:*` |
 
 ## Console DX
 
@@ -19,9 +19,11 @@ and in `console/config` (`plugins` / `middlewares`). Both take effect on
 # list commands
 deno task run:list
 
-# no directory middleware (hello/world lives at routes/hello.ts)
+# no directory middleware (hello/world and hello/world2 live at routes/hello.ts)
 deno task run:hello
+deno task run:hello:world2
 # or: deno run -A ../../../src/cli.ts run hello/world --name 张三
+# hello/world2 asks only when --name is missing
 
 # directory middleware wraps routes/team/* only
 deno task run:team
@@ -99,6 +101,59 @@ deno task run:list
 Host routes still win if a plugin reuses the same route name. Directory
 `_middleware.ts` under the plugin command directory wraps those plugin commands
 the same way as host `routes/`.
+
+## Console context (`ctx`)
+
+`dweb-cli run` passes one `ConsoleContext`. These commands call every method on
+it, plus the context fields and the module `before` / `after` hooks. `ctx/ask`
+reads the keyboard. The others do not, as long as the sample values below are on
+the command line.
+
+```bash
+# values already on the command line; no prompt
+deno task run:ctx:args
+# or ask for the missing ones:
+# deno run -A ../../../src/cli.ts run ctx/args -a console
+
+deno task run:ctx:fields
+deno task run:ctx:hooks
+# exit 2: deno run -A ../../../src/cli.ts run ctx/hooks --fail -a console
+
+deno task run:ctx:ask       # terminal only
+deno task run:ctx:print
+deno task run:ctx:table
+deno task run:ctx:spinner
+deno task run:ctx:color
+```
+
+`ctx:print` is the same route as `ctx/print`.
+
+| Command       | What it shows                                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctx/args`    | `arg`, `option`, `flag`, `inputArg`, `inputOption`, `confirmFlag`                                                                                                                                 |
+| `ctx/fields`  | `name`, `cwd`, `config`, `app`, `container`, `signal`, `args`, `log`, `--name=`, short `-f`, repeated keys, string numbers, validator on an existing value                                        |
+| `ctx/hooks`   | module `before`, action return code, module `after`                                                                                                                                               |
+| `ctx/ask`     | `prompt`, `input`, `inputPassword`, `inputEmail`, `inputUsername`, `inputNumber`, `confirm`, `select`, `multiSelect`, `pause`, `interactiveMenu`, `interactiveMultiMenu`, `interactiveMenuSearch` |
+| `ctx/print`   | `success`, `error`, `warning`, `info`, `title`, `separator`, `keyValue`, `keyValuePairs`, `list`, `numberedList`                                                                                  |
+| `ctx/table`   | `table` (single, double, rounded, align, formatter, no border, empty), `keyValueTable`, `progressBar`, `progressBarLive`, `progressBarLiveFinish`                                                 |
+| `ctx/spinner` | `startSpinner`, `stopSpinner`, `succeedSpinner`, `failSpinner`                                                                                                                                    |
+| `ctx/color`   | `colors` (including bright, dim, white, gray), `colorize`, `stripAnsiCodes`, `shouldUseColor`, `clearScreen`, `hideCursor`, `showCursor`, `moveCursor`, `clearLine`                               |
+
+`ctx/fields` is given
+`one two --name=Ada --count 3 --bad 0 -f --tag first --tag last`. `--count 3`
+stays the string `"3"`. `--tag` keeps `last`. `--bad 0` fails the validator and
+throws `Error` without asking. `-v` is reserved by `dweb-cli` (`--version`), so
+the short flag in this example is `-f`.
+
+`ctx/hooks` returns `0`. `--fail` returns `2`. `after` still runs and receives
+that code. `--list` shows `ctx/hooks`, not `ctx/hooks/before` or
+`ctx/hooks/after`. Global middleware, config middleware, and the entry `app.use`
+still wrap the command; only `routes/team/_middleware.ts` stays on `team/*`.
+
+`ctx.log` is the application logger. `ctx.success` and `ctx.error` are the
+styled lines. Arrow-key menus fall back to numbers when raw mode is unavailable.
+`ConsoleContext` does not include the console package command parser, raw-mode
+helpers, or locale helpers.
 
 ## Notes
 

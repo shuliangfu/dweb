@@ -746,7 +746,7 @@
       "loadCacheDesc": "Cache em memória de curta duração para page load()（padrão off）。true | { ttlMs } — apenas páginas anônimas somente leitura。",
       "ssrStreamDesc": "SSR em streaming（padrão false）。Somente engine: \"view\"。Em prod，rewrite de asset-manifest pode cair no caminho buffered。",
       "ssgPreloadHtmlDesc": "Pré-carregar HTML na memória na inicialização。true usa limiares padrão；ou { maxPages, maxSizeMb }（≈200 páginas／10 MB）。",
-      "hydrationMismatchDesc": "Estratégia de mismatch de hidratação de página inteira（somente view Hybrid/SSR）：continue | assert | remount。",
+      "hydrationMismatchDesc": "Estratégia de mismatch de hidratação de página inteira (view Hybrid/SSR/SSG): continue | assert | remount. when opcional: load | idle | visible | interaction.",
       "securityHeadersDesc": "Cabeçalhos de segurança。Fora de dev：cabeçalhos de baixo impacto ON por padrão；dev OFF；false para desativar。true ou { contentSecurityPolicy, frameOptions, ... }。CSP deve ser definido explicitamente。",
       "securityHeadersEscapeHint": "Escape：desligar cabeçalhos de segurança padrão de produção（não recomendado）",
       "securityHeadersCspExample": "Exemplo CSP explícito（CSP nunca é definido por padrão）",

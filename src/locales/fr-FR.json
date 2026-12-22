@@ -746,7 +746,7 @@
       "loadCacheDesc": "Cache mémoire de courte durée pour page load()（désactivé par défaut）。true | { ttlMs } — pages anonymes en lecture seule uniquement。",
       "ssrStreamDesc": "SSR en streaming（défaut false）。Uniquement engine: \"view\"。En prod，la réécriture asset-manifest peut revenir au chemin bufferisé。",
       "ssgPreloadHtmlDesc": "Précharger le HTML en mémoire au démarrage。true utilise les seuils par défaut；ou { maxPages, maxSizeMb }（≈200 pages／10 MB）。",
-      "hydrationMismatchDesc": "Stratégie de mismatch d'hydratation pleine page（view Hybrid/SSR uniquement）：continue | assert | remount。",
+      "hydrationMismatchDesc": "Stratégie de mismatch d'hydratation pleine page (view Hybrid/SSR/SSG) : continue | assert | remount. when optionnel : load | idle | visible | interaction.",
       "securityHeadersDesc": "En-têtes de sécurité。Hors dev：en-têtes peu disruptifs ON par défaut；dev OFF；false pour désactiver。true ou { contentSecurityPolicy, frameOptions, ... }。CSP doit être défini explicitement。",
       "securityHeadersEscapeHint": "Escape：désactiver les en-têtes de sécurité par défaut de production（non recommandé）",
       "securityHeadersCspExample": "Exemple CSP explicite（CSP jamais défini par défaut）",

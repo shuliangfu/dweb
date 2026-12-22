@@ -62,6 +62,19 @@ export default async function () {}
     expect(list.some((c) => c.route === "cache/clear")).toBe(true);
   });
 
+  it("不把 before 和 after 钩子列成命令", async () => {
+    await ensureDir(join(routesDir, "ctx"));
+    await writeTextFile(
+      join(routesDir, "ctx", "hooks.ts"),
+      `export function before() {}
+export function after() {}
+export function run() { return 0; }
+`,
+    );
+    const list = await listConsoleCommands(routesDir);
+    expect(list.map((c) => c.route)).toEqual(["ctx/hooks"]);
+  });
+
   it("filterPrefix 应过滤模块", async () => {
     await writeTextFile(
       join(routesDir, "hello.ts"),

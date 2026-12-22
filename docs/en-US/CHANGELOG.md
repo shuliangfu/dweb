@@ -8,6 +8,57 @@ and this project adheres to
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Console context**: `ConsoleContext` now includes the `@dreamer/console`
+  helpers a command can call. Ask: `prompt`, `input`, `inputPassword`,
+  `inputEmail`, `inputUsername`, `inputNumber`, `confirm`, `select`,
+  `multiSelect`, `pause`, `interactiveMenu`, `interactiveMultiMenu`,
+  `interactiveMenuSearch`. Print: `success`, `error`, `warning`, `info`,
+  `title`, `separator`, `keyValue`, `keyValuePairs`, `list`, `numberedList`.
+  Tables and progress: `table`, `keyValueTable`, `progressBar`,
+  `progressBarLive`, `progressBarLiveFinish`. Spinner: `startSpinner`,
+  `stopSpinner`, `succeedSpinner`, `failSpinner`. Color and cursor: `colors`,
+  `colorize`, `stripAnsiCodes`, `shouldUseColor`, `clearScreen`, `hideCursor`,
+  `showCursor`, `moveCursor`, `clearLine`.
+- **Console arguments**: `arg`, `option`, and `flag` read values already on the
+  command line. `inputArg`, `inputOption`, and `confirmFlag` use those values
+  and ask only when they are missing. An aborted `ctx.signal` makes prompt
+  methods throw `AbortError` before reading stdin. The
+  `examples/app-kinds/multi-web-api-console` commands `ctx/args`, `ctx/fields`,
+  `ctx/hooks`, `ctx/ask`, `ctx/print`, `ctx/table`, `ctx/spinner`, and
+  `ctx/color` call each one. `ctx/fields` prints the context and CLI shapes.
+  `ctx/hooks` shows module `before` / `after` and a numeric exit code.
+- **`render.hydration.when`**: optional `load`, `idle`, `visible`, or
+  `interaction` for the whole view page root, including layouts. SSR, hybrid,
+  and SSG inject `__DWEB_HYDRATE_WHEN__`. The value is passed to view `hydrate`
+  only when `mismatchMode` is `continue` or `assert`. Omit it and hydration
+  stays immediate. React and Preact ignore it. The default remains wipe then
+  mount.
+- **`dweb-cli run` without a route**: a terminal opens an arrow-key menu of the
+  same commands as `--list`. A pipe still exits 2.
+- **Colon routes**: `hello:world` resolves like `hello/world`.
+
+### Changed
+
+- **Dependencies**: `@dreamer/console` `^1.1.4`, `@dreamer/runtime-adapter`
+  `^1.2.5`, `@dreamer/view` `^3.2.0`, `@dreamer/render` `^1.5.7`, and `cssnano`
+  `^10.2.0`. Example `deno.json` and `package.json` files use those ranges,
+  plus `@dreamer/middlewares` `^1.1.3`, `@dreamer/plugins` `^1.3.0`,
+  `@dreamer/router` `^1.2.4`, preact `^11.3.0`, and
+  `preact-render-to-string@6.8.4`.
+- **Node `dweb test`**: `--filter` maps to `--test-name-pattern` and
+  `--coverage` maps to `--experimental-test-coverage`. The runner stays in the
+  main process. Node still does not support `--reporter`.
+
+### Fixed
+
+- **`dweb-cli run --list`**: module `before` and `after` hooks are not listed
+  as commands. `dweb-cli run <module>/before` and `<module>/after` are not
+  actions.
+
 ## [3.15.1] - 2026-12-17
 
 ### Changed
@@ -15,8 +66,8 @@ and this project adheres to
 - **init deploy script synced**: generated `deploy.sh` upgrades a running
   container when deploy state cannot be read, and accepts compose interpolation
   `${VAR:?}` and `${VAR?}`.
-- **test nginx sync is optional**: only when `SHARED_NGINX_CONF_DIR` is set
-  does the script copy `runtime/deploy/nginx-test/<project>.conf` into that
+- **test nginx sync is optional**: only when `SHARED_NGINX_CONF_DIR` is set does
+  the script copy `runtime/deploy/nginx-test/<project>.conf` into that
   directory.
 - **single-app names use the project name**: the compose service,
   `container_name`, and `image` are the project name, so the container is not
@@ -41,8 +92,8 @@ and this project adheres to
 
 - **init `docker-compose.yml` uses rolling upgrades**: no fixed
   `container_name`, `ports` is replaced by `expose`, `stop_grace_period` is 15
-  seconds, and the health check reads both `/proc/net/tcp` and
-  `/proc/net/tcp6`. The single-app service is named `app`.
+  seconds, and the health check reads both `/proc/net/tcp` and `/proc/net/tcp6`.
+  The single-app service is named `app`.
 - **`deno.lock` is committed**: the repository `.gitignore` and the init
   `.gitignore` template no longer ignore `deno.lock`.
 

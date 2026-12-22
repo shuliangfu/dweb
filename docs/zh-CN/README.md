@@ -424,7 +424,9 @@ export async function POST(ctx: ApiContext) {
 
 ```bash
 # Console 应用（kind=console）—— 不起 HTTP
+dweb-cli run                  # 交互终端弹出方向键菜单；管道则退出码 2
 dweb-cli run hello/world
+dweb-cli run hello:world      # 与 hello/world 同一条路由
 dweb-cli run --list
 dweb-cli run user/add admin admin@qq.com 13800138000
 dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
@@ -446,9 +448,11 @@ export const meta = {
 
 /** 默认执行方法（支持 default、run 或 main） */
 export async function run(ctx: ConsoleContext): Promise<void> {
-  ctx.log.info("开始执行命令，参数：", ctx.args);
-  const force = ctx.options.force ?? false;
-  // 可直接使用 ctx.args（位置参数）、ctx.options（解析选项）、ctx.app（App 容器）、ctx.signal（取消信号）
+  const name = await ctx.inputOption("name", "名字：");
+  const email = await ctx.inputArg(0, "邮箱：");
+  if (!await ctx.confirmFlag("yes", "继续？")) return;
+  ctx.success(`${name} <${email}>`);
+  ctx.table([{ name, email }]);
 }
 ```
 
@@ -473,7 +477,10 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 }
 ```
 
-参见 `examples/app-kinds/multi-web-api-console`。
+参见 `examples/app-kinds/multi-web-api-console`。其中 `ctx/args`、`ctx/ask`、
+`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color` 会调用 `ConsoleContext`
+上的每一个方法。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示
+`before`、`after` 和数字退出码。
 
 `dweb-cli run` 会加载导出 `App` 的 `console/main.ts`。可在入口配置中间件和插件，
 也可在 `console/config` 里用与 HTTP 应用相同的顶层 `plugins`、`middlewares`
@@ -499,6 +506,94 @@ app.use(tag);
 
 export default app;
 ```
+
+### 控制台上下文
+
+`dweb-cli run` 会构造一个 `ConsoleContext` 传给动作。命令行上已经给出的值留在
+`args` 和 `options` 里。辅助方法先读这些值，缺了再问。`@dreamer/console`
+的询问、
+输出、表格、进度、旋转指示、颜色和光标方法都挂在同一个对象上，签名与原包一致。
+控制台包自己的命令注册器不在 `ctx` 上。
+
+| 辅助方法       | 行为                                                                             |
+| -------------- | -------------------------------------------------------------------------------- |
+| `arg(index)`   | 第几个位置参数，没有则为 `undefined`                                             |
+| `option(name)` | 已解析的 `--name`。裸旗标是 `true`，带值时是字符串                               |
+| `flag(name)`   | 只有选项严格等于 `true` 才为真。`--name Ada` 不是旗标                            |
+| `inputArg`     | 位置参数已有非空文本就返回，否则调用 `input()`                                   |
+| `inputOption`  | 选项已是非空字符串或有限数字就返回其文本，否则调用 `input()`。布尔旗标不当作文本 |
+| `confirmFlag`  | 选项已是 `true` 或 `false` 就返回，否则调用 `confirm()`                          |
+
+校验函数返回错误文案时抛出带该文案的 `Error`。`ctx.signal` 已经取消 （例如
+`--timeout`）时，询问方法在读键盘之前抛出 `AbortError`。
+
+**询问**
+
+| 方法                    | 行为                                           |
+| ----------------------- | ---------------------------------------------- |
+| `prompt`                | 读一行。第二个参数为隐藏输入。可选默认值和超时 |
+| `input`                 | 文本。可选校验函数和是否必填                   |
+| `inputPassword`         | 隐藏密码，检查最短长度，再确认一次             |
+| `inputEmail`            | 校验邮箱                                       |
+| `inputUsername`         | 校验长度和 `[A-Za-z0-9_]`                      |
+| `inputNumber`           | 数字。可选最小和最大值                         |
+| `confirm`               | 是否确认。默认否                               |
+| `select`                | 数字单选。返回从 0 开始的下标                  |
+| `multiSelect`           | 逗号分隔的数字多选。可选最少和最多数量         |
+| `pause`                 | 等待回车                                       |
+| `interactiveMenu`       | 方向键单选。没有原始模式时退回数字选择         |
+| `interactiveMultiMenu`  | 空格勾选，回车确认                             |
+| `interactiveMenuSearch` | 输入过滤，再用方向键和回车确认                 |
+
+**输出**
+
+| 方法            | 行为                    |
+| --------------- | ----------------------- |
+| `success`       | 绿色成功行              |
+| `error`         | 红色错误行，写到 stderr |
+| `warning`       | 黄色警告                |
+| `info`          | 蓝色信息行              |
+| `title`         | 青色标题                |
+| `separator`     | 分隔线                  |
+| `keyValue`      | 一行键值                |
+| `keyValuePairs` | 多行键值                |
+| `list`          | 圆点列表                |
+| `numberedList`  | 编号列表                |
+
+**表格和进度**
+
+| 方法                    | 行为                     |
+| ----------------------- | ------------------------ |
+| `table`                 | 对象行表格。可选列和边框 |
+| `keyValueTable`         | 两列键值表               |
+| `progressBar`           | 打一行进度               |
+| `progressBarLive`       | 在同一行刷新进度         |
+| `progressBarLiveFinish` | 结束原地进度并换行       |
+
+**旋转指示**
+
+| 方法             | 行为             |
+| ---------------- | ---------------- |
+| `startSpinner`   | 开始旋转         |
+| `stopSpinner`    | 停下，不打印结果 |
+| `succeedSpinner` | 停下并打印成功   |
+| `failSpinner`    | 停下并打印失败   |
+
+**颜色和光标**
+
+| 方法             | 行为                  |
+| ---------------- | --------------------- |
+| `colors`         | ANSI 颜色码           |
+| `colorize`       | 终端允许时给文字上色  |
+| `stripAnsiCodes` | 去掉颜色码            |
+| `shouldUseColor` | 当前是否输出颜色      |
+| `clearScreen`    | 清屏                  |
+| `hideCursor`     | 隐藏光标              |
+| `showCursor`     | 显示光标              |
+| `moveCursor`     | 移到从 1 开始的行和列 |
+| `clearLine`      | 清除当前行            |
+
+`ctx.log` 仍是应用日志。`ctx.success` 和 `ctx.error` 是上面的带样式输出。
 
 `routes/` 下的目录级 `_middleware.ts`
 会作用于该目录及其子目录中的命令（从根到叶）， 写法与 HTTP
@@ -2026,25 +2121,25 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 ### 类型导出
 
-| 类型                | 说明                                                                         |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `AppConfig`         | 应用配置接口                                                                 |
-| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                            |
-| `IApp`              | App 类接口                                                                   |
-| `AppPlugin`         | 插件类型                                                                     |
-| `AppMiddleware`     | 中间件类型                                                                   |
-| `AppStage`          | 生命周期阶段                                                                 |
-| `Context`           | 路由中间件上下文（HttpContext 别名）                                         |
-| `Next`              | 中间件 next 函数类型                                                         |
-| `SocketConfig`      | 实时通信配置（socketio \| websocket）                                        |
-| `ConsoleContext`    | 控制台动作上下文对象（含 args、options、app、log、signal、cwd）              |
-| `ConsoleMiddleware` | 控制台全局中间件函数类型                                                     |
-| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                          |
-| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                         |
-| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型 |
-| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                        |
-| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）             |
-| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                  |
+| 类型                | 说明                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `AppConfig`         | 应用配置接口                                                                                     |
+| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                                                |
+| `IApp`              | App 类接口                                                                                       |
+| `AppPlugin`         | 插件类型                                                                                         |
+| `AppMiddleware`     | 中间件类型                                                                                       |
+| `AppStage`          | 生命周期阶段                                                                                     |
+| `Context`           | 路由中间件上下文（HttpContext 别名）                                                             |
+| `Next`              | 中间件 next 函数类型                                                                             |
+| `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                            |
+| `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag，以及 @dreamer/console 的询问、输出、表格和进度 |
+| `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                         |
+| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                              |
+| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                             |
+| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型                     |
+| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                                            |
+| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）                                 |
+| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                                      |
 
 ---
 
@@ -2052,27 +2147,35 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 通过 `dweb-cli` 或 `deno task` 使用：
 
-| 命令              | 说明                                                  | 常用选项                                                                                                                                                                                      |
-| ----------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init [appName]`  | 初始化新项目                                          | `--beta` 使用 beta 依赖                                                                                                                                                                       |
-| `dev`             | 启动开发服务器                                        | `-a, --app` 指定应用（多应用时）                                                                                                                                                              |
-| `build`           | 构建生产版本                                          | `-a, --app` 指定应用                                                                                                                                                                          |
-| `start`           | 启动生产服务器                                        | `-a, --app` 指定应用                                                                                                                                                                          |
-| `preview`         | 预览构建结果                                          | `-p, --port` 端口；`-a, --app` 应用                                                                                                                                                           |
-| `run <routePath>` | 运行控制台命令（routes/<route>/<action>）             | `-a, --app` 指定应用；`-l, --list [模块]` 列出命令；`--timeout <毫秒>` 超时终止（退出码 124）；`-- <透传参数>`                                                                                |
-| `generate (g)`    | 代码生成                                              | `-t, --type` 类型；`-n, --name` 名称；`-a, --app` 应用                                                                                                                                        |
-| `test`            | 运行测试（产品级启动器；用例使用 @dreamer/test 编写） | `-a, --app` 指定应用；`--unit` / `--integration` / `--e2e`；`-f, --filter <模式>`；`--coverage`；`--runtime deno\|bun`；`--report json,md,html`；`--report-dir <目录>`；`--verbose`；路径参数 |
-| `lint`            | 代码检查                                              | -                                                                                                                                                                                             |
-| `fmt`             | 代码格式化                                            | -                                                                                                                                                                                             |
-| `clean`           | 清理构建产物                                          | -                                                                                                                                                                                             |
-| `update`          | 更新依赖与 lockfile                                   | `--latest`、`--interactive`                                                                                                                                                                   |
-| `db migrate (m)`  | 数据库迁移                                            | `-a, --action` up/down；`-n, --name` 迁移名                                                                                                                                                   |
-| `db seed`         | 数据库种子                                            | -                                                                                                                                                                                             |
-| `db status`       | 数据库状态                                            | -                                                                                                                                                                                             |
-| `upgrade`         | 升级 dweb 依赖                                        | `--beta` 使用 beta 版本                                                                                                                                                                       |
+| 命令             | 说明                                                                                                  | 常用选项                                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `init [appName]` | 初始化新项目                                                                                          | `--beta` 使用 beta 依赖                                                                                                                                                        |
+| `dev`            | 启动开发服务器                                                                                        | `-a, --app` 指定应用（多应用时）                                                                                                                                               |
+| `build`          | 构建生产版本                                                                                          | `-a, --app` 指定应用                                                                                                                                                           |
+| `start`          | 启动生产服务器                                                                                        | `-a, --app` 指定应用                                                                                                                                                           |
+| `preview`        | 预览构建结果                                                                                          | `-p, --port` 端口；`-a, --app` 应用                                                                                                                                            |
+| `run [route]`    | 运行控制台命令。`hello:world` 与 `hello/world` 相同。不写路由时，交互终端弹出方向键菜单，否则退出码 2 | `-a, --app`；`-l, --list [模块]`；`--timeout <毫秒>`（退出码 124）。裸 `--` 会被拒绝。命令自己的选项写在路由后面                                                               |
+| `generate (g)`   | 代码生成                                                                                              | `-t, --type` 类型；`-n, --name` 名称；`-a, --app` 应用                                                                                                                         |
+| `test`           | 运行测试（产品级启动器；用例使用 @dreamer/test 编写）                                                 | `-a, --app`；`--unit` / `--integration` / `--e2e`；`-f, --filter`；`--coverage`；`--runtime deno\|bun\|node`；`--report`（Deno 与 Bun）；`--report-dir`；`--verbose`；路径参数 |
+| `lint`           | 代码检查                                                                                              | -                                                                                                                                                                              |
+| `fmt`            | 代码格式化                                                                                            | -                                                                                                                                                                              |
+| `clean`          | 清理构建产物                                                                                          | -                                                                                                                                                                              |
+| `update`         | 更新依赖与 lockfile                                                                                   | `--latest`、`--interactive`                                                                                                                                                    |
+| `db migrate (m)` | 数据库迁移                                                                                            | `-a, --action` up/down；`-n, --name` 迁移名                                                                                                                                    |
+| `db seed`        | 数据库种子                                                                                            | -                                                                                                                                                                              |
+| `db status`      | 数据库状态                                                                                            | -                                                                                                                                                                              |
+| `upgrade`        | 升级 dweb 依赖                                                                                        | `--beta` 使用 beta 版本                                                                                                                                                        |
 
 **generate
 支持的类型**：`route (r)`、`api (a)`、`model (m)`、`service (s)`、`console (c)`。
+
+**`dweb-cli run`**：参数直接写在路由后面，例如
+`dweb-cli run user/add --username admin`。`-f` 这类短选项只表示布尔值。
+
+**`dweb-cli test`**：`--filter` 和 `--coverage` 在 Deno、Bun、Node 上都可用。
+Node 把 `--filter` 映射为 `--test-name-pattern`，把 `--coverage` 映射为
+`--experimental-test-coverage`（不另传覆盖率目录）。Node 不支持 `--reporter`。
+Node 仍在主进程里跑测试。
 
 ---
 
@@ -2183,8 +2286,9 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 ## 示例依赖
 
 `examples/` 下全部示例（view／react／preact／app-kinds）对齐本仓当前
-`@dreamer/*` 范围（如 `@dreamer/view@^3.1.3`、`@dreamer/render@^1.5.6`、react
-`^19.3.1`、preact `^11.2.0`）。dweb workspace 根 `deno.json` 写
+`@dreamer/*` 范围（`@dreamer/view@^3.2.0`、`@dreamer/render@^1.5.7`、
+`@dreamer/console@^1.1.4`、`@dreamer/runtime-adapter@^1.2.5`、react
+`^19.3.1`、preact `^11.3.0`）。dweb workspace 根 `deno.json` 写
 `minimumDependencyAge: 0`（成员包不能写该字段），便于立刻安装刚发的 JSR；
 `dweb init` 脚手架在独立项目里同样写入，`dweb update` 会透传
 `--min-dep-age=0`。**你可在各示例的 `deno.json`／`package.json`
@@ -2192,43 +2296,39 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## Preact 版本
 
-- **脚手架／本仓**钉 **preact ^11.2.0**，配 `preact-render-to-string@6.8.3`，与
-  `@dreamer/render@^1.5.6`（Preact 11）对齐。单应用内建议只钉一个 major。
+- **脚手架／本仓**钉 **preact ^11.3.0**，配 `preact-render-to-string@6.8.4`，与
+  `@dreamer/render@^1.5.7`（Preact 11）对齐。单应用内建议只钉一个 major。
 - view 3.0 `mismatchMode`：dev assert／生产 remount；2.x 容忍须显式
   `continue`——见 [APP_CONFIG](./APP_CONFIG.md)。
 
 ## 📋 变更日志
 
-### [3.15.1] - 2026-12-17
-
-### 变更
-
-- **init 同步部署脚本**：生成的 `deploy.sh` 在读不到部署状态时仍升级正在运行的
-  容器，并识别 compose 插值 `${VAR:?}` 和 `${VAR?}`。
-- **测试站 nginx 同步改为可选**：只有设置了 `SHARED_NGINX_CONF_DIR`，才把
-  `runtime/deploy/nginx-test/<项目名>.conf` 同步到该目录。
-- **单应用名称使用项目名**：compose 服务名、`container_name` 和 `image`
-  都使用项目名，容器不再是 `项目名-服务名-1`，镜像不再拼成 `项目名-项目名`。
-  `down all` 和 `rmi all` 也会删除这种写了名称的本地构建镜像。
-
-### [3.15.0] - 2026-12-15
+### [Unreleased]
 
 ### 新增
 
-- **init 生成 `deploy.sh`**：创建项目时写入部署脚本，脚本不含注释，输出文字按
-  dweb 当前语言。Windows 上不生成该脚本。
-- **init 生成 `README.md`**：写入启动和部署说明，只提供中文和英文。文档说明
-  默认使用 `expose`，宿主机不能直接打开映射端口；若要直接访问，把 `expose`
-  改成 `ports`。映射宿主机端口后不能滚动升级。
-- **init 加入 `@dreamer/storage`**：生成的 `deno.json` 以及 Bun、Node 使用的
-  `package.json` 都会写入该依赖，版本从 JSR 获取最新版。
+- **控制台上下文**包含 [控制台上下文](#控制台上下文) 里列出的 `@dreamer/console`
+  询问、输出、表格、进度、旋转指示和颜色方法。`arg`、`option`、`flag`、
+  `inputArg`、`inputOption`、`confirmFlag` 优先读取命令行上已有的值。示例在
+  `examples/app-kinds/multi-web-api-console`（`ctx/args`、`ctx/ask`、
+  `ctx/fields`、`ctx/hooks`、`ctx/print`、`ctx/table`、`ctx/spinner`、
+  `ctx/color`）。
+- **`render.hydration.when`**：`load`、`idle`、`visible`、`interaction`，作用于
+  整页 view。省略则立刻水合。
+- **`dweb-cli run`**：不写路由时，交互终端弹出方向键菜单。`hello:world` 与
+  `hello/world` 相同。
 
 ### 变更
 
-- **init 的 `docker-compose.yml` 改为滚动升级**：不再写固定 `container_name`，
-  `ports` 改为 `expose`，`stop_grace_period` 改为 15 秒，健康检查同时查看
-  `/proc/net/tcp` 和 `/proc/net/tcp6`。单应用的服务名改为 `app`。
-- **提交 `deno.lock`**：仓库和 init 生成的 `.gitignore` 不再忽略 `deno.lock`。
+- **依赖**：`@dreamer/console` `^1.1.4`、`@dreamer/runtime-adapter` `^1.2.5`、
+  `@dreamer/view` `^3.2.0`、`@dreamer/render` `^1.5.7`、`cssnano` `^10.2.0`。
+  示例使用同一范围，含 preact `^11.3.0`。
+- **Node 的 `dweb test`**：`--filter` 与 `--coverage` 分别映射为
+  `--test-name-pattern` 和 `--experimental-test-coverage`。
+
+### 修复
+
+- **`dweb-cli run --list`**：`before` 和 `after` 是钩子，不是命令。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

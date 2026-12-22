@@ -182,7 +182,7 @@ const config: AppConfig = {
     /** Shared client route transition; pages may export const transition to override. */
     // transition: "push",
     // transition: { type: "circular-reveal", durationMs: 420, origin: "50% 50%" },
-    // hydration: { mismatchMode: "continue" },
+    // hydration: { mismatchMode: "continue", when: "idle" },
     /** Short-lived in-memory cache for page load() results; default off; true or { ttlMs } (default 1s). Anonymous read-only pages only. */
     // loadCache: false,
     /** CSR fullscreen loading overlay #dweb-loading-overlay; default off. Only true shows it, and only then does _loading.tsx take effect. See "CSR loading". */
@@ -480,6 +480,12 @@ click handlers, without enabling client-side routing).
     `hydration: { mismatchMode: "continue" }`.
   - `continue`/`assert`: view `hydrate` reuse SSR DOM; `remount`: wipe+mount.
   - **React/Preact: unsupported** (ignored).
+- **`render.hydration.when`** (`"load" | "idle" | "visible" | "interaction"`,
+  **View only**): when to call view `hydrate` for the whole page root, including
+  layouts. Injected as `globalThis.__DWEB_HYDRATE_WHEN__` for SSR, hybrid, and
+  SSG. Omitted or illegal values are not injected, so hydration stays immediate.
+  The value is passed only when `mismatchMode` is `continue` or `assert` (reuse
+  the server DOM). `load` is also immediate. **React/Preact ignore it.**
 
 Both options require `@dreamer/router@^1.0.10` on the client (used by the
 generated client bundle) so that when `hydrate` is enabled, link clicks use full
@@ -653,8 +659,9 @@ new Dweb projects.
 **Configuration**: Set `render.engine: "view"` in `AppConfig`. Client build will
 use `@dreamer/render/client/view` for hydration and CSR. No separate “View init”
 step; the framework wires the adapter automatically. Optional
-`render.hydration.mismatchMode` (View-only; see SSR/SSG client hydration above)
-controls Hybrid/SSR first-paint wipe+mount vs `hydrate`.
+`render.hydration.mismatchMode` and optional `render.hydration.when` (View-only;
+see SSR/SSG client hydration above) control Hybrid/SSR/SSG first-paint
+wipe+mount vs `hydrate`, and when that hydrate runs.
 
 **Session**: For stateful apps, combine View with `config.session`
 (`@dreamer/session`). Once `session` is set, `ctx.session` is available in
@@ -683,7 +690,8 @@ corresponding library.
 | `render.ssg.dynamicRoutes`      | Record<string, string[]>                                         | Expand dynamic routes by params                                                                                                                                        |
 | `render.ssg.hydrate`            | boolean                                                          | SSG client hydration; default true                                                                                                                                     |
 | `render.ssg.preloadHtml`        | boolean \| `{ maxPages?: number; maxSizeMb?: number }`           | Preload HTML into memory at startup                                                                                                                                    |
-| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                            | Whole-page hydration mismatch strategy, View only                                                                                                                      |
+| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                            | Whole-page hydration mismatch strategy, View only. Unset still wipe+mount                                                                                              |
+| `render.hydration.when`         | `"load" \| "idle" \| "visible" \| "interaction"`                 | When to hydrate the whole page root, including layouts. Only with `continue` or `assert`. Omit to hydrate immediately. React/Preact ignore it                          |
 | `render.transition`             | effect name \| `{ type?, name?, durationMs?, easing?, origin? }` | Shared client route transition                                                                                                                                         |
 | `render.loading`                | boolean                                                          | CSR fullscreen loading overlay `#dweb-loading-overlay`, **default off**; only `true` shows it, and `_loading` has no effect while off                                  |
 | `render.preload`                | boolean \| `{ routes, depth?, exclude?, concurrency? }`          | CSR route-module preload, **default off**; `true` preloads every other page; object form requires `routes`; omitted `depth`, `exclude`, and `concurrency` do not limit |

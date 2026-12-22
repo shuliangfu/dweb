@@ -217,6 +217,27 @@ export async function invokeConsoleAction(
     actions?: Record<string, { description?: string }>;
   } | undefined;
 
+  if (resolved.action && HOOK_NAMES.has(resolved.action)) {
+    const prefix = resolved.routeName.includes("/")
+      ? resolved.routeName.slice(0, resolved.routeName.lastIndexOf("/"))
+      : resolved.routeName;
+    const hasFallback = ACTION_FALLBACKS.some((name) =>
+      typeof mod[name] === "function"
+    );
+    const helpLines = [`${resolved.action} is a hook, not a command.`];
+    if (hasFallback) helpLines.push(`Run: dweb-cli run ${prefix}`);
+    if (named.length > 0) {
+      helpLines.push(formatConsoleModuleHelp(prefix, named, meta));
+    }
+    throw new ConsoleActionNotFoundError(
+      resolved.routeName,
+      resolved.action,
+      resolved.filePath,
+      named,
+      helpLines.join("\n"),
+    );
+  }
+
   let fn: unknown;
   if (resolved.action) {
     fn = mod[resolved.action];

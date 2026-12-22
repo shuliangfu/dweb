@@ -749,7 +749,7 @@
       "loadCacheDesc": "頁面 load() 結果短期記憶體快取（預設關）。true | { ttlMs } — 僅適合匿名只讀頁。",
       "ssrStreamDesc": "流式 SSR（預設 false）。僅 engine: \"view\" 生效；生產若需 asset-manifest 路徑重寫可能回退為緩衝。",
       "ssgPreloadHtmlDesc": "啟動時預讀 HTML 到記憶體。true 用預設閾值；或 { maxPages, maxSizeMb }（預設約 200 頁、10 MB）。",
-      "hydrationMismatchDesc": "整頁水合錯位策略（僅 view 的 Hybrid/SSR）。continue | assert | remount。",
+      "hydrationMismatchDesc": "整頁水合錯位策略（view 的 Hybrid/SSR/SSG）：continue | assert | remount。可選 when：load | idle | visible | interaction。",
       "securityHeadersDesc": "安全響應頭。非 dev 預設開低破壞頭；dev 預設關；false 顯式關。true 或 { contentSecurityPolicy, frameOptions, referrerPolicy, permissionsPolicy, headers }。CSP 須顯式配置。",
       "securityHeadersEscapeHint": "逃生：關閉生產預設安全頭（不推薦）",
       "securityHeadersCspExample": "顯式 CSP 示例（CSP 不會預設寫入）",

@@ -746,7 +746,7 @@
       "loadCacheDesc": "페이지 load() 결과 단기 메모리 캐시（기본 끔）。true | { ttlMs } — 익명 읽기 전용 페이지만。",
       "ssrStreamDesc": "스트리밍 SSR（기본 false）。engine: \"view\"만。프로덕션 asset-manifest 재작성 시 버퍼 경로로 폴백할 수 있음。",
       "ssgPreloadHtmlDesc": "시작 시 HTML을 메모리로 미리 읽기。true는 기본 임계값；또는 { maxPages, maxSizeMb }（약 200페이지／10 MB）。",
-      "hydrationMismatchDesc": "전체 페이지 hydration 불일치 전략（view Hybrid/SSR만）：continue | assert | remount。",
+      "hydrationMismatchDesc": "전체 페이지 hydration 불일치 전략（view Hybrid/SSR/SSG）：continue | assert | remount. 선택 when：load | idle | visible | interaction.",
       "securityHeadersDesc": "보안 응답 헤더。비 dev에서는 저파괴 헤더 기본 ON；dev 기본 OFF；false로 명시 끔。true 또는 { contentSecurityPolicy, frameOptions, ... }。CSP는 명시 설정 필요。",
       "securityHeadersEscapeHint": "탈출：프로덕션 기본 보안 헤더 끄기（비권장）",
       "securityHeadersCspExample": "명시적 CSP 예（CSP는 기본으로 설정되지 않음）",

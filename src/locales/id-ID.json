@@ -746,7 +746,7 @@
       "loadCacheDesc": "Cache memori berumur pendek untuk page load()（default off）。true | { ttlMs } — hanya halaman anonim baca-saja。",
       "ssrStreamDesc": "SSR streaming（default false）。Hanya engine: \"view\"。Di prod，rewrite asset-manifest bisa jatuh ke jalur buffered。",
       "ssgPreloadHtmlDesc": "Pramuat HTML ke memori saat start。true memakai ambang default；atau { maxPages, maxSizeMb }（≈200 halaman／10 MB）。",
-      "hydrationMismatchDesc": "Strategi mismatch hidrasi halaman penuh（hanya view Hybrid/SSR）：continue | assert | remount。",
+      "hydrationMismatchDesc": "Strategi mismatch hidrasi halaman penuh (view Hybrid/SSR/SSG): continue | assert | remount. when opsional: load | idle | visible | interaction.",
       "securityHeadersDesc": "Header respons keamanan。Di luar dev：header low-breakage ON secara default；dev OFF；false untuk menonaktifkan。true atau { contentSecurityPolicy, frameOptions, ... }。CSP harus disetel secara eksplisit。",
       "securityHeadersEscapeHint": "Escape：matikan header keamanan default produksi（tidak disarankan）",
       "securityHeadersCspExample": "Contoh CSP eksplisit（CSP tidak pernah disetel secara default）",
