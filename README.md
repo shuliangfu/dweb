@@ -2234,13 +2234,13 @@ This package depends on `@dreamer/view@^3.2.0`, `@dreamer/render@^1.5.7`,
 `@dreamer/console@^1.1.4`, and `@dreamer/runtime-adapter@^1.2.5`. Trees under
 `examples/` uses the same ranges: `@dreamer/view@^3.2.0`,
 `@dreamer/render@^1.5.7`, `@dreamer/console@^1.1.4`,
-`@dreamer/runtime-adapter@^1.2.5`, react `^19.3.1`, and preact `^11.3.0`.
-The dweb workspace root `deno.json` sets `minimumDependencyAge: 0` (members
-cannot set this field) so freshly published JSR builds install immediately; new
-apps from `dweb init` get the same in their own `deno.json`, and `dweb update`
-passes `--min-dep-age=0`. **You may pin any versions you need** in each
-example’s `deno.json` / `package.json` (exact or range); the trees are starting
-points, not locks.
+`@dreamer/runtime-adapter@^1.2.5`, react `^19.3.1`, and preact `^11.3.0`. The
+dweb workspace root `deno.json` sets `minimumDependencyAge: 0` (members cannot
+set this field) so freshly published JSR builds install immediately; new apps
+from `dweb init` get the same in their own `deno.json`, and `dweb update` passes
+`--min-dep-age=0`. **You may pin any versions you need** in each example’s
+`deno.json` / `package.json` (exact or range); the trees are starting points,
+not locks.
 
 ## Preact versions
 
@@ -2254,7 +2254,7 @@ points, not locks.
 
 ## 📋 Changelog
 
-### [Unreleased]
+### [3.16.0] - 2026-12-22
 
 ### Added
 
@@ -2263,8 +2263,8 @@ points, not locks.
   [Console context](#console-context). `arg`, `option`, `flag`, `inputArg`,
   `inputOption`, and `confirmFlag` read command-line values first. Example
   commands live in `examples/app-kinds/multi-web-api-console` (`ctx/args`,
-  `ctx/fields`, `ctx/hooks`, `ctx/ask`, `ctx/print`, `ctx/table`,
-  `ctx/spinner`, `ctx/color`).
+  `ctx/fields`, `ctx/hooks`, `ctx/ask`, `ctx/print`, `ctx/table`, `ctx/spinner`,
+  `ctx/color`).
 - **`render.hydration.when`**: `load`, `idle`, `visible`, or `interaction` for
   the whole view page. Omit it and hydration stays immediate.
 - **`dweb-cli run`**: no route opens an arrow-key menu on a TTY. `hello:world`
@@ -2274,7 +2274,8 @@ points, not locks.
 
 - **Dependencies**: `@dreamer/console` `^1.1.4`, `@dreamer/runtime-adapter`
   `^1.2.5`, `@dreamer/view` `^3.2.0`, `@dreamer/render` `^1.5.7`, `cssnano`
-  `^10.2.0`. Examples use the same ranges, including preact `^11.3.0`.
+  `^10.2.0`. Examples use the same ranges, including preact `^11.3.0`, postcss
+  `^8.5.35`, and autoprefixer `^10.7.1`.
 - **Node `dweb test`**: `--filter` and `--coverage` map to `--test-name-pattern`
   and `--experimental-test-coverage`.
 

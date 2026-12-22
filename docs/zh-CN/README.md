@@ -2303,7 +2303,7 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [Unreleased]
+### [3.16.0] - 2026-12-22
 
 ### 新增
 
@@ -2322,7 +2322,8 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 - **依赖**：`@dreamer/console` `^1.1.4`、`@dreamer/runtime-adapter` `^1.2.5`、
   `@dreamer/view` `^3.2.0`、`@dreamer/render` `^1.5.7`、`cssnano` `^10.2.0`。
-  示例使用同一范围，含 preact `^11.3.0`。
+  示例使用同一范围，含 preact `^11.3.0`、postcss `^8.5.35`、autoprefixer
+  `^10.7.1`。
 - **Node 的 `dweb test`**：`--filter` 与 `--coverage` 分别映射为
   `--test-name-pattern` 和 `--experimental-test-coverage`。
 

@@ -7,7 +7,7 @@
 
 ---
 
-## [Unreleased]
+## [3.16.0] - 2026-12-22
 
 ### 新增
 
@@ -26,8 +26,8 @@
   询问方法在读键盘前抛出 `AbortError`。示例
   `examples/app-kinds/multi-web-api-console` 的 `ctx/args`、`ctx/fields`、
   `ctx/hooks`、`ctx/ask`、`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color`
-  会逐个调用。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示模块
-  `before` / `after` 和数字退出码。
+  会逐个调用。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示模块 `before`
+  / `after` 和数字退出码。
 - **`render.hydration.when`**：可选 `load`、`idle`、`visible`、`interaction`，
   作用于整页 view 根（含布局）。SSR、hybrid、SSG 注入 `__DWEB_HYDRATE_WHEN__`。
   只有 `mismatchMode` 为 `continue` 或 `assert` 时才传给 view `hydrate`。省略则
@@ -42,7 +42,9 @@
   `@dreamer/view` `^3.2.0`、`@dreamer/render` `^1.5.7`、`cssnano` `^10.2.0`。
   示例的 `deno.json` 与 `package.json` 使用同一范围，并升到
   `@dreamer/middlewares` `^1.1.3`、`@dreamer/plugins` `^1.3.0`、
-  `@dreamer/router` `^1.2.4`、preact `^11.3.0`、`preact-render-to-string@6.8.4`。
+  `@dreamer/router` `^1.2.4`、preact
+  `^11.3.0`、`preact-render-to-string@6.8.4`、 postcss `^8.5.35`、autoprefixer
+  `^10.7.1`。
 - **Node 的 `dweb test`**：`--filter` 映射为 `--test-name-pattern`，`--coverage`
   映射为 `--experimental-test-coverage`。测试仍在主进程执行。Node 仍不支持
   `--reporter`。

@@ -8,7 +8,7 @@ and this project adheres to
 
 ---
 
-## [Unreleased]
+## [3.16.0] - 2026-12-22
 
 ### Added
 
@@ -45,19 +45,18 @@ and this project adheres to
 
 - **Dependencies**: `@dreamer/console` `^1.1.4`, `@dreamer/runtime-adapter`
   `^1.2.5`, `@dreamer/view` `^3.2.0`, `@dreamer/render` `^1.5.7`, and `cssnano`
-  `^10.2.0`. Example `deno.json` and `package.json` files use those ranges,
-  plus `@dreamer/middlewares` `^1.1.3`, `@dreamer/plugins` `^1.3.0`,
-  `@dreamer/router` `^1.2.4`, preact `^11.3.0`, and
-  `preact-render-to-string@6.8.4`.
+  `^10.2.0`. Example `deno.json` and `package.json` files use those ranges, plus
+  `@dreamer/middlewares` `^1.1.3`, `@dreamer/plugins` `^1.3.0`,
+  `@dreamer/router` `^1.2.4`, preact `^11.3.0`, `preact-render-to-string@6.8.4`,
+  postcss `^8.5.35`, and autoprefixer `^10.7.1`.
 - **Node `dweb test`**: `--filter` maps to `--test-name-pattern` and
   `--coverage` maps to `--experimental-test-coverage`. The runner stays in the
   main process. Node still does not support `--reporter`.
 
 ### Fixed
 
-- **`dweb-cli run --list`**: module `before` and `after` hooks are not listed
-  as commands. `dweb-cli run <module>/before` and `<module>/after` are not
-  actions.
+- **`dweb-cli run --list`**: module `before` and `after` hooks are not listed as
+  commands. `dweb-cli run <module>/before` and `<module>/after` are not actions.
 
 ## [3.15.1] - 2026-12-17
 
