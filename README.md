@@ -1378,27 +1378,28 @@ A page, every `_layout`, and `_app` receive the same request fields. View,
 Preact, and React use this same props object. `_layout` and `_app` also receive
 `children`.
 
-| Prop        | Page | `_layout` | `_app` | Meaning                                                                                                                                                          |
-| ----------- | ---- | --------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `params`    | yes  | yes       | yes    | Route params, such as `{ id: "42" }` for `/user/:id`                                                                                                             |
+| Prop        | Page | `_layout` | `_app` | Meaning                                                                                                                                                         |
+| ----------- | ---- | --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `params`    | yes  | yes       | yes    | Route params, such as `{ id: "42" }` for `/user/:id`                                                                                                            |
 | `query`     | yes  | yes       | yes    | GET query. An empty route-match query is read from the request URL. `?b=` stays `""`. Duplicate keys keep the last value                                        |
-| `cookies`   | yes  | yes       | yes    | Cookie header as a record. The record is included in the HTML and in `GET /__data`                                                                               |
-| `path`      | yes  | yes       | yes    | Normalized pathname. Same value as `pathname`                                                                                                                    |
-| `pathname`  | yes  | yes       | yes    | Normalized pathname. A trailing slash is removed. The root stays `/`                                                                                             |
-| `search`    | yes  | yes       | yes    | Query string including `?`, or `""` when there is no query                                                                                                       |
-| `url`       | yes  | yes       | yes    | Request URL string. `GET /__data` uses the page path plus `search`, without an origin. SSG uses `http://127.0.0.1` plus the path and `search`                    |
-| `method`    | yes  | yes       | yes    | HTTP method in uppercase. A missing or empty method is `GET`                                                                                                     |
-| `requestId` | yes  | yes       | yes    | Request id string, or `""` when the request has none                                                                                                             |
+| `cookies`   | yes  | yes       | yes    | Cookie header as a record. The record is included in the HTML and in `GET /__data`                                                                              |
+| `path`      | yes  | yes       | yes    | Normalized pathname. Same value as `pathname`                                                                                                                   |
+| `pathname`  | yes  | yes       | yes    | Normalized pathname. A trailing slash is removed. The root stays `/`                                                                                            |
+| `search`    | yes  | yes       | yes    | Query string including `?`, or `""` when there is no query                                                                                                      |
+| `url`       | yes  | yes       | yes    | Request URL string. `GET /__data` uses the page path plus `search`, without an origin. SSG uses `http://127.0.0.1` plus the path and `search`                   |
+| `method`    | yes  | yes       | yes    | HTTP method in uppercase. A missing or empty method is `GET`                                                                                                    |
+| `requestId` | yes  | yes       | yes    | Request id string, or `""` when the request has none                                                                                                            |
 | `data`      | yes  | yes       | yes    | Return value of this file's `load(ctx)`. Absent when that file does not export `load`. For `_layout` and `_app`, `null` or `undefined` from `load` becomes `{}` |
-| `children`  | no   | yes       | yes    | Inner page or layout, passed by the renderer. Not part of `load`                                                                                                 |
+| `children`  | no   | yes       | yes    | Inner page or layout, passed by the renderer. Not part of `load`                                                                                                |
 
 `headers`, `req`, `session`, `res`, `app`, `container`, `clientIp`, and
-`matchedRoute` stay on `load(ctx)`. They are not copied onto props. Read them
-in `load` and return only what the component should render as `data`.
+`matchedRoute` stay on `load(ctx)`. They are not copied onto props. Read them in
+`load` and return only what the component should render as `data`.
 
 `load` may return a `Response`. The framework sends that response and skips the
 rest of the render. That is how a redirect from `_app`, a layout, or a page is
-done. A page `load` sets `props.data` only when the return value is present, such as an object. `null` or `undefined` leaves `data` off the page props.
+done. A page `load` sets `props.data` only when the return value is present,
+such as an object. `null` or `undefined` leaves `data` off the page props.
 
 ### Special files reference
 
@@ -1416,7 +1417,8 @@ done. A page `load` sets `props.data` only when the return value is present, suc
 - Files starting with `_` are special and do not generate routes
 - `_app.tsx` is required for HTML structure
 - Other special files are optional
-- A page, `_layout`, and `_app` share the [route view props](#route-view-props). `_layout` and `_app` also receive `children`, and each may export `load`
+- A page, `_layout`, and `_app` share the [route view props](#route-view-props).
+  `_layout` and `_app` also receive `children`, and each may export `load`
 
 **Route naming**:
 

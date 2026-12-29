@@ -1253,8 +1253,9 @@ export default function Layout(
 
 **`_layout` 的 props**：`children`、`params`、`query`、`cookies`、`path`、
 `pathname`、`search`、`url`、`method`、`requestId`。导出 `load(ctx)`
-时，返回值在 `props.data`。每一层布局文件有自己的 `load`。请求字段和页面相同，另外多一个
-`children`。字段含义见 [路由视图 props](#路由视图-props)。
+时，返回值在 `props.data`。每一层布局文件有自己的
+`load`。请求字段和页面相同，另外多一个 `children`。字段含义见
+[路由视图 props](#路由视图-props)。
 
 #### 404 错误页面
 
@@ -1333,7 +1334,8 @@ export default function User({ params }: { params: { id: string } }) {
 }
 ```
 
-`params` 是路由视图 props 之一。页面还有 `query`、`cookies`、`path`、`pathname`、
+`params` 是路由视图 props 之一。页面还有
+`query`、`cookies`、`path`、`pathname`、
 `search`、`url`、`method`、`requestId`、`data`。见
 [路由视图 props](#路由视图-props)。
 
@@ -1377,26 +1379,28 @@ export default function Users(props: {
 页面、每一层 `_layout`、`_app` 收到同一组请求字段。View、Preact、React
 用的是同一份 props。`_layout` 和 `_app` 另外有 `children`。
 
-| Prop        | 页面 | `_layout` | `_app` | 含义                                                                                                                            |
-| ----------- | ---- | --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `params`    | 有   | 有        | 有     | 路由参数，例如 `/user/:id` 得到 `{ id: "42" }`                                                                                  |
-| `query`     | 有   | 有        | 有     | GET 参数。路由匹配没有 query 时，从请求 URL 读取。`?b=` 的值是 `""`。重复键保留最后一个                                         |
-| `cookies`   | 有   | 有        | 有     | Cookie 头解析成的记录。这份记录会写进 HTML 和 `GET /__data`                                                                     |
-| `path`      | 有   | 有        | 有     | 规范化后的 pathname，与 `pathname` 相同                                                                                         |
-| `pathname`  | 有   | 有        | 有     | 规范化后的 pathname。去掉末尾斜杠，根路径仍是 `/`                                                                               |
-| `search`    | 有   | 有        | 有     | 带 `?` 的查询串；没有查询时是 `""`                                                                                              |
-| `url`       | 有   | 有        | 有     | 这次渲染使用的请求 URL。`GET /__data` 是页面路径加 `search`，不带 origin。SSG 是 `http://127.0.0.1` 加路径和 `search`           |
-| `method`    | 有   | 有        | 有     | 大写 HTTP 方法。没有或为空时是 `GET`                                                                                            |
-| `requestId` | 有   | 有        | 有     | 请求 id 字符串；请求上没有时是 `""`                                                                                             |
+| Prop        | 页面 | `_layout` | `_app` | 含义                                                                                                                              |
+| ----------- | ---- | --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `params`    | 有   | 有        | 有     | 路由参数，例如 `/user/:id` 得到 `{ id: "42" }`                                                                                    |
+| `query`     | 有   | 有        | 有     | GET 参数。路由匹配没有 query 时，从请求 URL 读取。`?b=` 的值是 `""`。重复键保留最后一个                                           |
+| `cookies`   | 有   | 有        | 有     | Cookie 头解析成的记录。这份记录会写进 HTML 和 `GET /__data`                                                                       |
+| `path`      | 有   | 有        | 有     | 规范化后的 pathname，与 `pathname` 相同                                                                                           |
+| `pathname`  | 有   | 有        | 有     | 规范化后的 pathname。去掉末尾斜杠，根路径仍是 `/`                                                                                 |
+| `search`    | 有   | 有        | 有     | 带 `?` 的查询串；没有查询时是 `""`                                                                                                |
+| `url`       | 有   | 有        | 有     | 这次渲染使用的请求 URL。`GET /__data` 是页面路径加 `search`，不带 origin。SSG 是 `http://127.0.0.1` 加路径和 `search`             |
+| `method`    | 有   | 有        | 有     | 大写 HTTP 方法。没有或为空时是 `GET`                                                                                              |
+| `requestId` | 有   | 有        | 有     | 请求 id 字符串；请求上没有时是 `""`                                                                                               |
 | `data`      | 有   | 有        | 有     | 本文件 `load(ctx)` 的返回值。该文件没有 `load` 时不带这个字段。`_layout` 和 `_app` 的 `load` 返回 `null` 或 `undefined` 时是 `{}` |
-| `children`  | 无   | 有        | 有     | 内层页面或布局，由渲染器传入，不属于 `load`                                                                                     |
+| `children`  | 无   | 有        | 有     | 内层页面或布局，由渲染器传入，不属于 `load`                                                                                       |
 
 `headers`、`req`、`session`、`res`、`app`、`container`、`clientIp`、`matchedRoute`
-留在 `load(ctx)` 上，不会复制到 props。在 `load` 里读取，只把组件要渲染的内容放进
-`data` 返回。
+留在 `load(ctx)` 上，不会复制到 props。在 `load`
+里读取，只把组件要渲染的内容放进 `data` 返回。
 
-`load` 可以返回 `Response`。框架直接送出这个响应，不再继续渲染。`_app`、布局、页面都可以这样跳转。页面
-`load` 只有在返回值存在时才写入 `props.data`，例如一个对象。返回 `null` 或 `undefined` 时，页面 props 上没有 `data`。
+`load` 可以返回
+`Response`。框架直接送出这个响应，不再继续渲染。`_app`、布局、页面都可以这样跳转。页面
+`load` 只有在返回值存在时才写入 `props.data`，例如一个对象。返回 `null` 或
+`undefined` 时，页面 props 上没有 `data`。
 
 ### 特殊文件说明
 
@@ -1414,7 +1418,8 @@ export default function Users(props: {
 - 以 `_` 开头的文件是特殊文件，不会生成路由
 - `_app.tsx` 是必须的，用于定义应用的 HTML 结构
 - 其他特殊文件都是可选的，根据需要添加
-- 页面、`_layout`、`_app` 使用上面的[路由视图 props](#路由视图-props)。`_layout` 和 `_app` 另外有 `children`，也可以各自导出 `load`
+- 页面、`_layout`、`_app` 使用上面的[路由视图 props](#路由视图-props)。`_layout`
+  和 `_app` 另外有 `children`，也可以各自导出 `load`
 
 **文件路由命名约定**：
 

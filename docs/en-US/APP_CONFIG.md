@@ -601,10 +601,10 @@ export const transition = async function (ctx: LoadContext) {
 
 The function may be sync or async and may return an effect name, an options
 object, or nothing. No return value means the page does not override the shared
-setting. `ctx` is `LoadContext`. On a client
-navigation it includes the current `url`, `pathname`, `path`, `search`,
-`params`, `query`, `cookies`, and `req`. `app`, `container`, `session`, and
-`res` are server fields and are not present for this browser call.
+setting. `ctx` is `LoadContext`. On a client navigation it includes the current
+`url`, `pathname`, `path`, `search`, `params`, `query`, `cookies`, and `req`.
+`app`, `container`, `session`, and `res` are server fields and are not present
+for this browser call.
 
 - **Demo**: `examples/view-csr/basic` → `/transitions` lists every effect for
   manual testing
