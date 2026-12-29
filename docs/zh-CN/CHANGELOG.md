@@ -7,6 +7,33 @@
 
 ---
 
+## [3.17.0] - 2026-12-29
+
+### 新增
+
+- **init 数据层**：`dweb-cli init` 在每个应用下写入 `models`。Web 和 API 再写入
+  `services`。Web 再写入 `stores`，使用 `@dreamer/store@^2.0.0`。Console
+  只写入空的 `models/mod.ts`，不写 `services`。只有 Console 的项目不依赖
+  `@dreamer/plugins` 和 `@dreamer/store`。多应用的 `common/` 写入
+  `services`、`models`、`stores`。
+- **服务插件**：生成的 `services/plugin.ts` 通过 `@dreamer/plugins/services`
+  注册服务。Web 和 API 的 `main.ts` 在 `app.start()` 之前调用
+  `app.registerPlugin(servicePlugin)`。Console 不注册这个插件。
+- **页面示例**：每个示例页面有一个 service，Web 再有一个 store。`load(ctx)`
+  读取服务并返回数据。组件把 `props.data` 写入 store，页面从 store
+  渲染。服务方法 名为 `read()`。布局公共数据用 `routes/_layout.tsx` 里的 layout
+  store。模型文件
+  开头是本地化注释：这是数据库模型，脚手架没有数据库连接，内存演示不是模型的唯一
+  写法。
+- **`ConsoleContext.keepAlive()`**：`await ctx.keepAlive()` 会挂起，直到
+  `ctx.signal` 被取消（`dweb-cli run --timeout`）。`dweb-cli run` 在动作结束后
+  退出，所以启动服务器的命令要 await 这个方法才会一直运行。信号已经取消时立刻
+  完成。Ctrl+C 仍由应用的信号处理结束进程。
+
+### 变更
+
+- **cssnano**：`^10.2.0` 改为 `^10.3.0`。
+
 ## [3.16.0] - 2026-12-22
 
 ### 新增

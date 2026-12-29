@@ -8,6 +8,37 @@ and this project adheres to
 
 ---
 
+## [3.17.0] - 2026-12-29
+
+### Added
+
+- **Init data layer**: `dweb-cli init` writes `models` on every app. Web and API
+  apps also get `services`. Web apps also get `stores` backed by
+  `@dreamer/store@^2.0.0`. A console app gets an empty `models/mod.ts` and no
+  `services` directory. A console-only project does not depend on
+  `@dreamer/plugins` or `@dreamer/store`. A multi-app `common/` directory gets
+  `services`, `models`, and `stores`.
+- **Service plugin**: generated `services/plugin.ts` registers services through
+  `@dreamer/plugins/services`. Web and API `main.ts` call
+  `app.registerPlugin(servicePlugin)` before `app.start()`. Console apps do not
+  register it.
+- **Page sample**: each sample page has one service and, on web, one store.
+  `load(ctx)` reads the service and returns the data. The component writes
+  `props.data` into the store and renders from the store. Service methods are
+  named `read()`. Layout data uses the layout store from `routes/_layout.tsx`.
+  Model files open with a localized comment: they are database models, the
+  scaffold has no database connection, and the in-memory demo is not the only
+  way to write a model.
+- **`ConsoleContext.keepAlive()`**: `await ctx.keepAlive()` stays pending until
+  `ctx.signal` aborts (`dweb-cli run --timeout`). `dweb-cli run` exits after the
+  action promise settles, so a command that starts a server awaits this method
+  to stay up. An already aborted signal resolves immediately. Ctrl+C is still
+  handled by the app signal handler.
+
+### Changed
+
+- **cssnano**: `^10.2.0` to `^10.3.0`.
+
 ## [3.16.0] - 2026-12-22
 
 ### Added

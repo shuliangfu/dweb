@@ -6,14 +6,24 @@
 
 | Item             | Value                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Framework        | 3.16.0                                                                                                                                                             |
+| Framework        | 3.17.0                                                                                                                                                             |
 | Test framework   | @dreamer/test@^1.2.6                                                                                                                                               |
-| Test date        | 2026-12-22 (Asia/Shanghai)                                                                                                                                         |
-| Test environment | Official GitHub Actions CI for this release is recorded in the v3.16.0 section below. Local full-suite counts were not re-run and stay in the historical sections. |
+| Test date        | 2026-12-29 (Asia/Shanghai)                                                                                                                                         |
+| Test environment | Official GitHub Actions CI for this release is recorded in the v3.17.0 section below. Local full-suite counts were not re-run and stay in the historical sections. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.17.0 release check (2026-12-29)
+
+Release 3.17.0 adds the init data layer (models, services, web stores, and
+`services/plugin.ts`), `ConsoleContext.keepAlive()`, and the cssnano `^10.3.0`
+bump. Official GitHub Actions CI on `dev` for commit `20388eb5` was green in all
+9 jobs before the release
+(https://github.com/shuliangfu/dweb/actions/runs/52462677471). Local
+`deno test -A tests/e2e/` on this machine was 145 passed, 0 failed, 8 ignored.
+The local full-suite counts below are unchanged from earlier versions.
 
 ### v3.16.0 release check (2026-12-22)
 

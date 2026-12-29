@@ -6,14 +6,24 @@
 
 | 项目     | 值                                                                                         |
 | -------- | ------------------------------------------------------------------------------------------ |
-| 框架版本 | 3.16.0                                                                                     |
+| 框架版本 | 3.17.0                                                                                     |
 | 测试框架 | @dreamer/test@^1.2.6                                                                       |
-| 测试时间 | 2026-12-22（Asia/Shanghai）                                                                |
-| 测试环境 | 本次发版的官方 GitHub Actions CI 见下方 v3.16.0 章节。本机全量数字未重跑，仍留在历史章节。 |
+| 测试时间 | 2026-12-29（Asia/Shanghai）                                                                |
+| 测试环境 | 本次发版的官方 GitHub Actions CI 见下方 v3.17.0 章节。本机全量数字未重跑，仍留在历史章节。 |
 
 ---
 
 ## 📊 三端测试结果
+
+### v3.17.0 发版检查（2026-12-29）
+
+3.17.0 发布内容：init 数据层（models、services、Web
+stores、`services/plugin.ts`）、 `ConsoleContext.keepAlive()`，以及 cssnano
+`^10.3.0`。发版前，提交 `20388eb5` 在 `dev` 上的官方 GitHub Actions CI
+九个任务全部通过
+（https://github.com/shuliangfu/dweb/actions/runs/52462677471）。本机
+`deno test -A tests/e2e/` 为 145 通过、0 失败、8
+忽略。下方全量数字仍为早期版本记录。
 
 ### v3.16.0 发版检查（2026-12-22）
 

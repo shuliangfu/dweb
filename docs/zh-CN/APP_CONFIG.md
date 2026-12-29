@@ -473,8 +473,8 @@ export default config;
 - **`render.hydration.when`**（`"load" | "idle" | "visible" | "interaction"`，
   **仅 View**）：整页根（含布局）调用 view `hydrate` 的时机。SSR、hybrid、SSG
   都会注入 `globalThis.__DWEB_HYDRATE_WHEN__`。省略或非法值不注入，仍立刻水合。
-  只有 `mismatchMode` 为 `continue` 或 `assert`（复用服务端 DOM）时才会把
-  `when` 传给 `hydrate`。`load` 也是立刻水合。**React／Preact 忽略该字段。**
+  只有 `mismatchMode` 为 `continue` 或 `assert`（复用服务端 DOM）时才会把 `when`
+  传给 `hydrate`。`load` 也是立刻水合。**React／Preact 忽略该字段。**
 
 两选项均依赖客户端使用 `@dreamer/router@^1.0.10`（由生成代码引入），以便在启用
 hydrate 时链接使用整页跳转而非客户端路由。
@@ -662,8 +662,8 @@ Hybrid/SSR/SSG 首屏清空再 mount 或走 `hydrate`，以及何时水合。
 | `render.ssg.dynamicRoutes`      | Record<string, string[]>                                    | 动态路由按参数展开                                                                                                                                   |
 | `render.ssg.hydrate`            | boolean                                                     | SSG 客户端激活，默认 true                                                                                                                            |
 | `render.ssg.preloadHtml`        | boolean \| `{ maxPages?: number; maxSizeMb?: number }`      | 启动时预读 HTML 到内存                                                                                                                               |
-| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                       | 仅 View 的整页水合错位策略。未设置仍清空再 mount                                                                                                      |
-| `render.hydration.when`         | `"load" \| "idle" \| "visible" \| "interaction"`            | 整页根（含布局）的水合时机。只在 `continue` 或 `assert` 时生效。省略则立刻水合。React／Preact 忽略                                                    |
+| `render.hydration.mismatchMode` | `"continue" \| "assert" \| "remount"`                       | 仅 View 的整页水合错位策略。未设置仍清空再 mount                                                                                                     |
+| `render.hydration.when`         | `"load" \| "idle" \| "visible" \| "interaction"`            | 整页根（含布局）的水合时机。只在 `continue` 或 `assert` 时生效。省略则立刻水合。React／Preact 忽略                                                   |
 | `render.transition`             | 效果名 \| `{ type?, name?, durationMs?, easing?, origin? }` | 客户端切页共用效果                                                                                                                                   |
 | `render.loading`                | boolean                                                     | CSR 全屏加载遮罩 `#dweb-loading-overlay`，**默认关闭**；只有 `true` 才显示，关闭时 `_loading` 不生效                                                 |
 | `render.preload`                | boolean \| `{ routes, depth?, exclude?, concurrency? }`     | CSR 路由页面模块预加载，**默认关闭**；`true` 开启并预加载其余全部页面；写成对象时 `routes` 必须写，没写的 `depth`、`exclude`、`concurrency` 都不限制 |
