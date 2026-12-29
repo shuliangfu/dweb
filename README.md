@@ -2315,27 +2315,31 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.17.0] - 2026-12-29
+### [3.18.0] - 2026-12-29
 
 ### Added
 
-- **Init data layer**: every app gets `models`. Web and API also get `services`.
-  Web also gets `stores` (`@dreamer/store@^2.0.0`). Console gets an empty
-  `models/mod.ts` and no `services`. Console-only projects omit
-  `@dreamer/plugins` and `@dreamer/store`. Multi-app `common/` gets `services`,
-  `models`, and `stores`.
-- **Service plugin**: `services/plugin.ts` registers services.
-  `app.registerPlugin(servicePlugin)` runs before `app.start()` on web and API.
-- **Page sample**: `load(ctx)` returns service data. The component writes
-  `props.data` into the store and renders from the store. Service methods are
-  `read()`.
-- **`ConsoleContext.keepAlive()`**: `await ctx.keepAlive()` stays pending until
-  `dweb-cli run --timeout` aborts `ctx.signal`. See
-  [Console context](#console-context).
+- **`_app` `load`**: `_app.tsx` exports `load(ctx)` like `_layout.tsx`. The
+  return value is `props.data` and is not spread onto props. A `Response` is
+  sent and rendering stops. `load` runs on the first SSR, hybrid, CSR, and SSG
+  paint, and on `GET /__data`. Client navigation does not render the document
+  shell again.
+- **Route view props**: the page, each `_layout`, and `_app` share `params`,
+  `query`, `cookies`, `path`, `pathname`, `search`, `url`, `method`,
+  `requestId`, and `data` on View, Preact, and React. `_layout` and `_app` also
+  receive `children`. `headers`, `req`, `session`, `res`, `app`, `container`,
+  `body`, `clientIp`, and `matchedRoute` stay on `load(ctx)`. GET `query` is
+  read from the request URL when the route match has none. `?b=` stays `""`.
+
+### Fixed
+
+- **`GET /__data`**: `_app` is loaded with the router method's `this` kept, so
+  client navigation receives `_app` data.
 
 ### Changed
 
-- **cssnano**: `^10.2.0` to `^10.3.0`.
+- **`deno.lock`**: unused specifier entries were removed. Import ranges in
+  `deno.json` are unchanged.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

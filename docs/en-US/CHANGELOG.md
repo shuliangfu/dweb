@@ -8,6 +8,81 @@ and this project adheres to
 
 ---
 
+## [3.18.0] - 2026-12-29
+
+### Added
+
+- **`_app` `load`**: `_app.tsx` may export `load(ctx)` the same way
+  `_layout.tsx` does. The framework calls it and passes the return value as
+  `props.data`. The return value is not spread onto props. If `load` returns a
+  `Response`, that response is sent and the rest of the render is skipped. A
+  redirect from `_app`, a layout, or a page uses this. `load` runs for the first
+  paint of SSR, hybrid, CSR, and SSG, and for `GET /__data`. A client navigation
+  does not render the document shell again, so `_app` is not rendered again on
+  that navigation.
+- **Route view props**: `routeViewProps` builds one props object for the page,
+  every `_layout`, and `_app`. View, Preact, and React receive that same object.
+  The name means the route view, not the View engine.
+  - `params`: route params. `/user/:id` gives `{ id: "42" }`.
+  - `query`: GET query. Routers match the pathname, so the match query is often
+    empty. The value is the first non-empty record among the route match, the
+    HTTP context query, and the request URL search. `?b=` stays `""`. Duplicate
+    keys keep the last value. `GET /__data` keeps empty values.
+  - `cookies`: the Cookie header parsed into a record. The record is included in
+    the HTML and in `GET /__data`.
+  - `path` and `pathname`: the normalized pathname. A trailing slash is removed
+    and the root stays `/`. `path` is the same value as `pathname`.
+  - `search`: the query string including `?`, or `""` when there is no query.
+  - `url`: the request URL string. `GET /__data` is the page path plus `search`,
+    with no origin. SSG is `http://127.0.0.1` plus the path and `search`. SSG
+    has no request cookies, so `cookies` is `{}`.
+  - `method`: the HTTP method in uppercase. A missing or empty method is `GET`.
+  - `requestId`: the request id string, or `""` when the request has none.
+  - `data`: the return value of this file's `load(ctx)`. The field is absent
+    when that file does not export `load`. For `_layout` and `_app`, `null` or
+    `undefined` from `load` becomes `{}`. A page `load` writes `props.data` only
+    when the return value is present, such as an object. `null` or `undefined`
+    leaves `data` off the page props.
+  - `children`: only on `_layout` and `_app`, passed by the renderer. It is not
+    part of `load`.
+- **Fields that stay on `load(ctx)`**: `headers` and `req` / `request` can carry
+  `Authorization`. `session` stays on the context. `res`, `app`, and `container`
+  are server objects. `body` is not copied. `clientIp` and `remoteAddr` are the
+  visitor address. `matchedRoute` is the route file path on disk. Error pages
+  still receive `{ error, stack? }` and do not use these route view props.
+- **Init scaffold**: generated `AppProps`, `LayoutProps`, and page prop types
+  list the request fields above. The `_app` document shell is unchanged: `html`,
+  `head`, `title`, `description`, `body`, and `#app`. The scaffold does not add
+  an app model, service, or store. Sample components still read the fields they
+  render, including `data`.
+- **Dangerous keys**: `params`, `query`, and `cookies` on props drop
+  `__proto__`, `constructor`, `prototype`, and keys that contain a NUL
+  character.
+
+### Changed
+
+- **Client page props**: after a client navigation the page props are rebuilt
+  with `params`, `query`, `cookies`, `path`, `pathname`, `search`, `url`,
+  `method`, `requestId`, and `data`.
+- **Integration fixtures**: directories created under `tests/data` are removed
+  in `afterAll` even when restoring the previous working directory throws. When
+  the test process exits it also removes leftover `dweb-integration-*`,
+  `dweb-api-init-parent-*`, and `dweb-console-init-parent-*` directories. A
+  leftover directory that contains `deno.json` is a workspace member and makes
+  `deno test tests` report that no test modules were found.
+- **`deno.lock`**: specifier entries that the current workspace no longer
+  imports were removed. The ranges in `deno.json` are unchanged, including
+  `@dreamer/render@^1.5.7`, `@dreamer/router@^1.2.4`, `@dreamer/plugins@^1.3.0`,
+  `@dreamer/view@^3.2.0`, and `@dreamer/test@^1.2.6`.
+
+### Fixed
+
+- **`GET /__data` and `_app`**: the data request called `getSpecialFile` without
+  the router as `this`, so reading `this.specialFiles` threw and the response
+  failed. The method is now called on the router. Client navigation can read
+  `_app` data again. Browser end-to-end tests were timing out on an empty
+  document title because of this.
+
 ## [3.17.0] - 2026-12-29
 
 ### Added

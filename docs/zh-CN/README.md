@@ -2361,24 +2361,29 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.17.0] - 2026-12-29
+### [3.18.0] - 2026-12-29
 
 ### 新增
 
-- **init 数据层**：每个应用都有 `models`。Web 和 API 还有 `services`。Web 还有
-  `stores`（`@dreamer/store@^2.0.0`）。Console 只有空的 `models/mod.ts`，没有
-  `services`。只有 Console 的项目不依赖 `@dreamer/plugins` 和 `@dreamer/store`。
-  多应用的 `common/` 有 `services`、`models`、`stores`。
-- **服务插件**：`services/plugin.ts` 注册服务。Web 和 API 在 `app.start()` 之前
-  调用 `app.registerPlugin(servicePlugin)`。
-- **页面示例**：`load(ctx)` 返回服务数据。组件把 `props.data` 写入 store，页面从
-  store 渲染。服务方法是 `read()`。
-- **`ConsoleContext.keepAlive()`**：`await ctx.keepAlive()` 会挂起，直到
-  `dweb-cli run --timeout` 取消 `ctx.signal`。见 [控制台上下文](#控制台上下文)。
+- **`_app` 的 `load`**：`_app.tsx` 可以像 `_layout.tsx` 一样导出 `load(ctx)`。
+  返回值在 `props.data`，不会展开到 props 上。返回 `Response` 时直接送出并停止
+  渲染。SSR、hybrid、CSR、SSG 的首次绘制和 `GET /__data` 都会调用。客户端切换
+  路由不会再次渲染文档壳。
+- **路由视图 props**：页面、每一层 `_layout` 和 `_app` 在 View、Preact、React
+  上共用 `params`、`query`、`cookies`、`path`、`pathname`、`search`、`url`、
+  `method`、`requestId`、`data`。`_layout` 和 `_app` 另外有 `children`。
+  `headers`、`req`、`session`、`res`、`app`、`container`、`body`、`clientIp`、
+  `matchedRoute` 留在 `load(ctx)`。路由匹配没有 query 时，GET `query` 从请求 URL
+  读取。`?b=` 的值保持 `""`。
+
+### 修复
+
+- **`GET /__data`**：加载 `_app` 时保留路由器方法的 `this`，客户端导航可以读到
+  `_app` 的数据。
 
 ### 变更
 
-- **cssnano**：`^10.2.0` 改为 `^10.3.0`。
+- **`deno.lock`**：删掉不再引用的 specifier。`deno.json` 里的版本范围没有改。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 
