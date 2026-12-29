@@ -104,8 +104,10 @@ the same way as host `routes/`.
 
 ## Console context (`ctx`)
 
-`dweb-cli run` passes one `ConsoleContext`. These commands call every method on
-it, plus the context fields and the module `before` / `after` hooks. `ctx/ask`
+`dweb-cli run` passes one `ConsoleContext`. These commands call the prompt,
+output, table, progress, spinner, and color methods, plus the context fields and
+the module `before` / `after` hooks. They do not call `keepAlive()`: that method
+stays pending until `dweb-cli run --timeout` aborts `ctx.signal`. `ctx/ask`
 reads the keyboard. The others do not, as long as the sample values below are on
 the command line.
 

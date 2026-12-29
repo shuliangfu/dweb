@@ -85,6 +85,8 @@ export interface JsrVersions {
   storage: string;
   /** view 模板引擎版本（选择 view 引擎时用于 deno.json imports） */
   view: string;
+  /** @dreamer/store 版本。有 Web 应用时写入依赖，供页面 store 示例使用 */
+  store: string;
 }
 
 /** 样式相关上下文（单应用或多应用下路径不同，由此统一生成插件与资源路径） */

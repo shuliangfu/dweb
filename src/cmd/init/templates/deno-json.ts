@@ -15,6 +15,7 @@ import {
 import {
   getAppKind,
   getJsxImportSource,
+  hasHttpApp,
   hasWebApp,
   resolveApps,
 } from "../helpers.ts";
@@ -30,9 +31,9 @@ export function getDenoJson(
 ): string {
   const prefix = opts.useSrc ? "src/" : "";
   const needUiEngine = hasWebApp(opts);
+  const needPlugins = hasHttpApp(opts);
   const useUno = needUiEngine && opts.style === "unocss";
   const useTailwind = needUiEngine && opts.style === "tailwind";
-  const hasStyleAssets = useUno || useTailwind;
   const dwebVersion = jsrVersions.dweb;
   const pluginsVersion = jsrVersions.plugins;
   const renderSpec = `jsr:@dreamer/render@^${jsrVersions.render}`;
@@ -46,7 +47,10 @@ export function getDenoJson(
     `    "@dreamer/router": "${routerSpec}"`,
     `    "@dreamer/test": "jsr:@dreamer/test@^${DREAMER_TEST_VERSION}"`,
     `    "@dreamer/storage": "jsr:@dreamer/storage@^${jsrVersions.storage}"`,
-    ...(hasStyleAssets
+    ...(needUiEngine
+      ? [`    "@dreamer/store": "jsr:@dreamer/store@^${jsrVersions.store}"`]
+      : []),
+    ...(needPlugins
       ? [`    "@dreamer/plugins": "jsr:@dreamer/plugins@^${pluginsVersion}"`]
       : []),
     ...(needUiEngine && opts.engine === "view"

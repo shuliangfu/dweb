@@ -478,8 +478,8 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 ```
 
 参见 `examples/app-kinds/multi-web-api-console`。其中 `ctx/args`、`ctx/ask`、
-`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color` 会调用 `ConsoleContext`
-上的每一个方法。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示
+`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color` 会调用询问、输出、表格、
+进度、旋转指示和颜色方法。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示
 `before`、`after` 和数字退出码。
 
 `dweb-cli run` 会加载导出 `App` 的 `console/main.ts`。可在入口配置中间件和插件，
@@ -523,9 +523,23 @@ export default app;
 | `inputArg`     | 位置参数已有非空文本就返回，否则调用 `input()`                                   |
 | `inputOption`  | 选项已是非空字符串或有限数字就返回其文本，否则调用 `input()`。布尔旗标不当作文本 |
 | `confirmFlag`  | 选项已是 `true` 或 `false` 就返回，否则调用 `confirm()`                          |
+| `keepAlive()`  | 挂起，直到 `ctx.signal` 被取消。信号已经取消时立刻完成                           |
 
 校验函数返回错误文案时抛出带该文案的 `Error`。`ctx.signal` 已经取消 （例如
 `--timeout`）时，询问方法在读键盘之前抛出 `AbortError`。
+
+`dweb-cli run` 会在动作的 Promise 结束后退出，然后停止应用。服务器开始监听之后
+要 `await ctx.keepAlive()`，动作才会一直挂着。`ctx.signal` 在 `--timeout`
+时取消。 Ctrl+C 由应用的信号处理结束进程（停止并关闭）。需要一直运行的命令不要加
+`--timeout`。文件路由上，这与 `@dreamer/console` 的 `Command.keepAlive()`
+作用相同。
+
+```ts
+export async function serve(ctx: ConsoleContext): Promise<void> {
+  // 开始监听之后挂起进程
+  await ctx.keepAlive();
+}
+```
 
 **询问**
 
@@ -2121,25 +2135,25 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 ### 类型导出
 
-| 类型                | 说明                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `AppConfig`         | 应用配置接口                                                                                     |
-| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                                                |
-| `IApp`              | App 类接口                                                                                       |
-| `AppPlugin`         | 插件类型                                                                                         |
-| `AppMiddleware`     | 中间件类型                                                                                       |
-| `AppStage`          | 生命周期阶段                                                                                     |
-| `Context`           | 路由中间件上下文（HttpContext 别名）                                                             |
-| `Next`              | 中间件 next 函数类型                                                                             |
-| `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                            |
-| `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag，以及 @dreamer/console 的询问、输出、表格和进度 |
-| `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                         |
-| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                              |
-| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                             |
-| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型                     |
-| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                                            |
-| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）                                 |
-| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                                      |
+| 类型                | 说明                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `AppConfig`         | 应用配置接口                                                                                                |
+| `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                                                           |
+| `IApp`              | App 类接口                                                                                                  |
+| `AppPlugin`         | 插件类型                                                                                                    |
+| `AppMiddleware`     | 中间件类型                                                                                                  |
+| `AppStage`          | 生命周期阶段                                                                                                |
+| `Context`           | 路由中间件上下文（HttpContext 别名）                                                                        |
+| `Next`              | 中间件 next 函数类型                                                                                        |
+| `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                                       |
+| `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
+| `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                                    |
+| `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                                         |
+| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                                        |
+| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型                                |
+| `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                                                       |
+| `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）                                            |
+| `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                                                 |
 
 ---
 
@@ -2303,33 +2317,24 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.16.0] - 2026-12-22
+### [3.17.0] - 2026-12-29
 
 ### 新增
 
-- **控制台上下文**包含 [控制台上下文](#控制台上下文) 里列出的 `@dreamer/console`
-  询问、输出、表格、进度、旋转指示和颜色方法。`arg`、`option`、`flag`、
-  `inputArg`、`inputOption`、`confirmFlag` 优先读取命令行上已有的值。示例在
-  `examples/app-kinds/multi-web-api-console`（`ctx/args`、`ctx/ask`、
-  `ctx/fields`、`ctx/hooks`、`ctx/print`、`ctx/table`、`ctx/spinner`、
-  `ctx/color`）。
-- **`render.hydration.when`**：`load`、`idle`、`visible`、`interaction`，作用于
-  整页 view。省略则立刻水合。
-- **`dweb-cli run`**：不写路由时，交互终端弹出方向键菜单。`hello:world` 与
-  `hello/world` 相同。
+- **init 数据层**：每个应用都有 `models`。Web 和 API 还有 `services`。Web 还有
+  `stores`（`@dreamer/store@^2.0.0`）。Console 只有空的 `models/mod.ts`，没有
+  `services`。只有 Console 的项目不依赖 `@dreamer/plugins` 和 `@dreamer/store`。
+  多应用的 `common/` 有 `services`、`models`、`stores`。
+- **服务插件**：`services/plugin.ts` 注册服务。Web 和 API 在 `app.start()` 之前
+  调用 `app.registerPlugin(servicePlugin)`。
+- **页面示例**：`load(ctx)` 返回服务数据。组件把 `props.data` 写入 store，页面从
+  store 渲染。服务方法是 `read()`。
+- **`ConsoleContext.keepAlive()`**：`await ctx.keepAlive()` 会挂起，直到
+  `dweb-cli run --timeout` 取消 `ctx.signal`。见 [控制台上下文](#控制台上下文)。
 
 ### 变更
 
-- **依赖**：`@dreamer/console` `^1.1.4`、`@dreamer/runtime-adapter` `^1.2.5`、
-  `@dreamer/view` `^3.2.0`、`@dreamer/render` `^1.5.7`、`cssnano` `^10.2.0`。
-  示例使用同一范围，含 preact `^11.3.0`、postcss `^8.5.35`、autoprefixer
-  `^10.7.1`。
-- **Node 的 `dweb test`**：`--filter` 与 `--coverage` 分别映射为
-  `--test-name-pattern` 和 `--experimental-test-coverage`。
-
-### 修复
-
-- **`dweb-cli run --list`**：`before` 和 `after` 是钩子，不是命令。
+- **cssnano**：`^10.2.0` 改为 `^10.3.0`。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

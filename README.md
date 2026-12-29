@@ -489,9 +489,10 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 ```
 
 See also `examples/app-kinds/multi-web-api-console`. Its `ctx/args`, `ctx/ask`,
-`ctx/print`, `ctx/table`, `ctx/spinner`, and `ctx/color` commands call every
-method on `ConsoleContext`. `ctx/fields` prints the context and CLI shapes.
-`ctx/hooks` shows `before`, `after`, and a numeric exit code.
+`ctx/print`, `ctx/table`, `ctx/spinner`, and `ctx/color` commands call the
+prompt, output, table, progress, spinner, and color methods. `ctx/fields` prints
+the context and CLI shapes. `ctx/hooks` shows `before`, `after`, and a numeric
+exit code.
 
 `dweb-cli run` loads `console/main.ts` when it exports an `App`. Configure
 middleware and plugins there, and/or in `console/config` with the same top-level
@@ -535,10 +536,25 @@ same signatures. The console package's own command parser is not on `ctx`.
 | `inputArg`     | Return a non-empty positional value, otherwise `input()`                                           |
 | `inputOption`  | Return a non-empty string or finite number option, otherwise `input()`. A boolean flag is not text |
 | `confirmFlag`  | Return an existing `true` or `false` option, otherwise `confirm()`                                 |
+| `keepAlive()`  | Stay pending until `ctx.signal` aborts. An already aborted signal resolves at once                 |
 
 A validator that returns a message throws `Error` with that message. If
 `ctx.signal` is already aborted (`--timeout`), prompt methods throw `AbortError`
 before reading the keyboard.
+
+`dweb-cli run` exits when the action promise settles, then stops the app. Await
+`ctx.keepAlive()` after a server is listening so the action stays pending.
+`ctx.signal` aborts on `--timeout`. Ctrl+C is handled by the app signal handler,
+which stops and shuts down the process. A command that should stay up omits
+`--timeout`. On a file route this matches `@dreamer/console`
+`Command.keepAlive()`.
+
+```ts
+export async function serve(ctx: ConsoleContext): Promise<void> {
+  // start listening, then hold the process
+  await ctx.keepAlive();
+}
+```
 
 **Ask**
 
@@ -2082,25 +2098,25 @@ manual reload.
 
 ### Type exports
 
-| Type                | Description                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `AppConfig`         | App config interface                                                                                              |
-| `AppKind`           | App kind union ("web" \| "api" \| "console")                                                                      |
-| `IApp`              | App interface                                                                                                     |
-| `AppPlugin`         | Plugin type                                                                                                       |
-| `AppMiddleware`     | Middleware type                                                                                                   |
-| `AppStage`          | Lifecycle stage                                                                                                   |
-| `Context`           | Route middleware context (HttpContext alias)                                                                      |
-| `Next`              | Middleware next type                                                                                              |
-| `SocketConfig`      | Real-time config (socketio \| websocket)                                                                          |
-| `ConsoleContext`    | Console route context: args, options, arg/option/flag, and @dreamer/console prompts, output, tables, and progress |
-| `ConsoleMiddleware` | Global console middleware type                                                                                    |
-| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                    |
-| `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                          |
-| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it                            |
-| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                                                        |
-| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                                                |
-| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                                                   |
+| Type                | Description                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `AppConfig`         | App config interface                                                                                                         |
+| `AppKind`           | App kind union ("web" \| "api" \| "console")                                                                                 |
+| `IApp`              | App interface                                                                                                                |
+| `AppPlugin`         | Plugin type                                                                                                                  |
+| `AppMiddleware`     | Middleware type                                                                                                              |
+| `AppStage`          | Lifecycle stage                                                                                                              |
+| `Context`           | Route middleware context (HttpContext alias)                                                                                 |
+| `Next`              | Middleware next type                                                                                                         |
+| `SocketConfig`      | Real-time config (socketio \| websocket)                                                                                     |
+| `ConsoleContext`    | Console route context: args, options, arg/option/flag, keepAlive, and @dreamer/console prompts, output, tables, and progress |
+| `ConsoleMiddleware` | Global console middleware type                                                                                               |
+| `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                               |
+| `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                                     |
+| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it                                       |
+| `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                                                                   |
+| `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                                                           |
+| `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                                                              |
 
 ---
 
@@ -2254,34 +2270,27 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.16.0] - 2026-12-22
+### [3.17.0] - 2026-12-29
 
 ### Added
 
-- **Console context** includes the `@dreamer/console` ask, print, table,
-  progress, spinner, and color helpers listed under
-  [Console context](#console-context). `arg`, `option`, `flag`, `inputArg`,
-  `inputOption`, and `confirmFlag` read command-line values first. Example
-  commands live in `examples/app-kinds/multi-web-api-console` (`ctx/args`,
-  `ctx/fields`, `ctx/hooks`, `ctx/ask`, `ctx/print`, `ctx/table`, `ctx/spinner`,
-  `ctx/color`).
-- **`render.hydration.when`**: `load`, `idle`, `visible`, or `interaction` for
-  the whole view page. Omit it and hydration stays immediate.
-- **`dweb-cli run`**: no route opens an arrow-key menu on a TTY. `hello:world`
-  matches `hello/world`.
+- **Init data layer**: every app gets `models`. Web and API also get `services`.
+  Web also gets `stores` (`@dreamer/store@^2.0.0`). Console gets an empty
+  `models/mod.ts` and no `services`. Console-only projects omit
+  `@dreamer/plugins` and `@dreamer/store`. Multi-app `common/` gets `services`,
+  `models`, and `stores`.
+- **Service plugin**: `services/plugin.ts` registers services.
+  `app.registerPlugin(servicePlugin)` runs before `app.start()` on web and API.
+- **Page sample**: `load(ctx)` returns service data. The component writes
+  `props.data` into the store and renders from the store. Service methods are
+  `read()`.
+- **`ConsoleContext.keepAlive()`**: `await ctx.keepAlive()` stays pending until
+  `dweb-cli run --timeout` aborts `ctx.signal`. See
+  [Console context](#console-context).
 
 ### Changed
 
-- **Dependencies**: `@dreamer/console` `^1.1.4`, `@dreamer/runtime-adapter`
-  `^1.2.5`, `@dreamer/view` `^3.2.0`, `@dreamer/render` `^1.5.7`, `cssnano`
-  `^10.2.0`. Examples use the same ranges, including preact `^11.3.0`, postcss
-  `^8.5.35`, and autoprefixer `^10.7.1`.
-- **Node `dweb test`**: `--filter` and `--coverage` map to `--test-name-pattern`
-  and `--experimental-test-coverage`.
-
-### Fixed
-
-- **`dweb-cli run --list`**: `before` and `after` are hooks, not commands.
+- **cssnano**: `^10.2.0` to `^10.3.0`.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

@@ -133,7 +133,7 @@ export interface DwebConfigVersions {
  * - useBeta=false：全部从 JSR 获取最新稳定版（不含 beta/alpha/rc）
  * - useBeta=true：从 JSR 获取 beta 与 stable 中较新版本
  *
- * view 模板引擎：与 dweb/render/router/plugins 一致，无 --beta 时仅取稳定版，有 --beta 时可取 beta 版。
+ * view 模板引擎、store：与 dweb/render/router/plugins 一致，无 --beta 时仅取稳定版，有 --beta 时可取 beta 版。
  *
  * @param useBeta 是否使用 beta 最新版（--beta 参数）
  * @param dwebConfig 可选，dweb 项目 deno.json 配置（useBeta=false 时用于 dweb 兜底）
@@ -148,6 +148,7 @@ export async function fetchDreamerVersions(
   plugins: string;
   storage: string;
   view: string;
+  store: string;
 }> {
   if (useBeta) {
     const [
@@ -157,12 +158,14 @@ export async function fetchDreamerVersions(
       pluginsBeta,
       storageBeta,
       viewBeta,
+      storeBeta,
       dwebStable,
       renderStable,
       routerStable,
       pluginsStable,
       storageStable,
       viewStable,
+      storeStable,
     ] = await Promise.all([
       fetchJsrLatestVersion("@dreamer/dweb", true),
       fetchJsrLatestVersion("@dreamer/render", true),
@@ -170,12 +173,14 @@ export async function fetchDreamerVersions(
       fetchJsrLatestVersion("@dreamer/plugins", true),
       fetchJsrLatestVersion("@dreamer/storage", true),
       fetchJsrLatestVersion("@dreamer/view", true),
+      fetchJsrLatestVersion("@dreamer/store", true),
       fetchJsrLatestVersion("@dreamer/dweb", false),
       fetchJsrLatestVersion("@dreamer/render", false),
       fetchJsrLatestVersion("@dreamer/router", false),
       fetchJsrLatestVersion("@dreamer/plugins", false),
       fetchJsrLatestVersion("@dreamer/storage", false),
       fetchJsrLatestVersion("@dreamer/view", false),
+      fetchJsrLatestVersion("@dreamer/store", false),
     ]);
     // 取 beta 与 stable 中较新的版本（如 v1.0.1 > v1.0.0-beta.10 则用 v1.0.1）
     return {
@@ -185,6 +190,7 @@ export async function fetchDreamerVersions(
       plugins: pickNewer(pluginsBeta, pluginsStable) ?? "1.2.0",
       storage: pickNewer(storageBeta, storageStable) ?? "1.1.0",
       view: pickNewer(viewBeta, viewStable) ?? "3.0.0",
+      store: pickNewer(storeBeta, storeStable) ?? "2.0.0",
     };
   }
 
@@ -196,6 +202,7 @@ export async function fetchDreamerVersions(
     pluginsVersion,
     storageVersion,
     viewVersion,
+    storeVersion,
   ] = await Promise.all([
     fetchJsrLatestVersion("@dreamer/dweb", false),
     fetchJsrLatestVersion("@dreamer/render", false),
@@ -203,6 +210,7 @@ export async function fetchDreamerVersions(
     fetchJsrLatestVersion("@dreamer/plugins", false),
     fetchJsrLatestVersion("@dreamer/storage", false),
     fetchJsrLatestVersion("@dreamer/view", false),
+    fetchJsrLatestVersion("@dreamer/store", false),
   ]);
   return {
     dweb: dwebVersion ?? dwebConfig?.version ?? "3.0.0",
@@ -211,5 +219,6 @@ export async function fetchDreamerVersions(
     plugins: pluginsVersion ?? "1.2.0",
     storage: storageVersion ?? "1.1.0",
     view: viewVersion ?? "3.0.0",
+    store: storeVersion ?? "2.0.0",
   };
 }

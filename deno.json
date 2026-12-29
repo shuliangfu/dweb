@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/dweb",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "A full-stack Web framework compatible with Deno and Bun, integrating @dreamer/* libraries for an out-of-the-box development experience.",
   "license": "Apache-2.0",
   "exports": {
@@ -74,7 +74,7 @@
     "scheduler": "npm:scheduler@^0.28.0",
     "postcss": "npm:postcss@^8.5.35",
     "autoprefixer": "npm:autoprefixer@^10.7.1",
-    "cssnano": "npm:cssnano@^10.2.0"
+    "cssnano": "npm:cssnano@^10.3.0"
   },
   "tasks": {
     "setup": "deno run -A src/setup.ts",

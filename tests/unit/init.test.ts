@@ -6,7 +6,7 @@
  * - generate() 能正确生成多应用项目结构
  * - 生成的文件不包含 Socket.IO 相关代码
  * - 应用名称从 config/main.ts 读取，deno.json 不包含 name 字段（避免 Deno 警告）
- * - View 引擎：index 默认 `createSignal` + `.value`（init 模板不出现元组解构）
+ * - View 引擎：首页用 load(ctx) 取服务端数据，客户端写入 store，再用 useStoreSignal 读取
  */
 
 import "../setup.ts";
@@ -19,6 +19,7 @@ import {
   remove,
 } from "@dreamer/runtime-adapter";
 import { generate, type InitOptions } from "../../src/cmd/init.ts";
+import { $tr } from "../../src/utils/i18n.ts";
 import { getDenoJson } from "../../src/cmd/init/templates/deno-json.ts";
 
 describe("init (cmd/init.ts)", () => {
@@ -71,6 +72,37 @@ describe("init (cmd/init.ts)", () => {
       );
       expect(await exists(join(testDir, "src", "routes", "user", "[id].tsx")))
         .toBe(true);
+      expect(await exists(join(testDir, "src", "models", "home.ts"))).toBe(
+        true,
+      );
+      const homeModel = await readTextFile(
+        join(testDir, "src", "models", "home.ts"),
+      );
+      expect(homeModel).toContain($tr("init.comments.modelFileTitle"));
+      expect(homeModel).toContain($tr("init.comments.modelFileDemo"));
+      expect(homeModel).toContain($tr("init.comments.modelFileNotOnly"));
+      expect(await exists(join(testDir, "src", "services", "plugin.ts"))).toBe(
+        true,
+      );
+      const pluginTs = await readTextFile(
+        join(testDir, "src", "services", "plugin.ts"),
+      );
+      expect(pluginTs).toContain(
+        'import { servicesPlugin } from "@dreamer/plugins/services"',
+      );
+      expect(pluginTs).toContain(
+        "export const servicePlugin = servicesPlugin(",
+      );
+      expect(pluginTs).toContain("home: () => new HomeService()");
+      expect(await exists(join(testDir, "src", "stores", "home.ts"))).toBe(
+        true,
+      );
+      expect(await exists(join(testDir, "src", "stores", "about.ts"))).toBe(
+        true,
+      );
+      expect(await exists(join(testDir, "src", "models", "user.ts"))).toBe(
+        true,
+      );
       expect(await exists(join(testDir, "src", "assets", "tailwind.css"))).toBe(
         true,
       );
@@ -83,6 +115,19 @@ describe("init (cmd/init.ts)", () => {
       expect(mainTs).not.toContain("socket");
       expect(mainTs).not.toContain("Socket");
       expect(mainTs).toContain("tailwindPlugin");
+      expect(mainTs).toContain('from "./services/plugin.ts"');
+      expect(mainTs).toContain("registerPlugin(servicePlugin)");
+      expect(mainTs).not.toContain("@dreamer/plugins/services");
+
+      const indexTsx = await readTextFile(
+        join(testDir, "src", "routes", "index.tsx"),
+      );
+      expect(indexTsx).toContain("export function load(ctx: LoadContext)");
+      expect(indexTsx).toContain(".read()");
+      expect(indexTsx).toContain("applyHomePage(data)");
+      expect(indexTsx).toContain('from "@dreamer/store/preact"');
+      expect(indexTsx).not.toContain("createSignal");
+      expect(indexTsx).not.toContain("useState");
 
       // 验证 config/main.ts 包含 name / kind 字段（应用名称由此读取）
       const configTs = await readTextFile(
@@ -105,6 +150,7 @@ describe("init (cmd/init.ts)", () => {
       expect(denoJson).toContain("@dreamer/router");
       expect(denoJson).toContain("@dreamer/plugins");
       expect(denoJson).toContain("@dreamer/test");
+      expect(denoJson).toContain("@dreamer/store");
       expect(denoJson).toContain("postcss");
       expect(denoJson).toContain("tailwindcss");
       expect(denoJson).toContain("@tailwindcss/postcss");
@@ -142,6 +188,22 @@ describe("init (cmd/init.ts)", () => {
       // 验证 common 目录
       expect(await exists(join(testDir, "src", "common", "config", "main.ts")))
         .toBe(true);
+      expect(await exists(join(testDir, "src", "common", "models", "mod.ts")))
+        .toBe(true);
+      const commonModels = await readTextFile(
+        join(testDir, "src", "common", "models", "mod.ts"),
+      );
+      expect(commonModels).toContain($tr("init.comments.modelFileTitle"));
+      expect(await exists(join(testDir, "src", "common", "services", "mod.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "common", "stores", "mod.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "common", "model"))).toBe(
+        false,
+      );
+      expect(await exists(join(testDir, "src", "common", "service"))).toBe(
+        false,
+      );
 
       // Deno 运行时：有 deno.json，无 package.json
       expect(await exists(join(testDir, "deno.json"))).toBe(true);
@@ -160,6 +222,14 @@ describe("init (cmd/init.ts)", () => {
           );
         expect(await exists(join(testDir, "src", app, "routes", "index.tsx")))
           .toBe(true);
+        expect(await exists(join(testDir, "src", app, "models", "home.ts")))
+          .toBe(true);
+        expect(await exists(join(testDir, "src", app, "services", "home.ts")))
+          .toBe(true);
+        expect(await exists(join(testDir, "src", app, "stores", "layout.ts")))
+          .toBe(true);
+        expect(await exists(join(testDir, "src", app, "stores", "about.ts")))
+          .toBe(false);
         const appConfigTs = await readTextFile(
           join(testDir, "src", app, "config", "main.ts"),
         );
@@ -208,6 +278,17 @@ describe("init (cmd/init.ts)", () => {
       expect(await exists(join(testDir, "src", "routes", "index.tsx"))).toBe(
         false,
       );
+      expect(await exists(join(testDir, "src", "models", "greeting.ts"))).toBe(
+        true,
+      );
+      const greetingModel = await readTextFile(
+        join(testDir, "src", "models", "greeting.ts"),
+      );
+      expect(greetingModel).toContain($tr("init.comments.modelFileTitle"));
+      expect(greetingModel).toContain($tr("init.comments.modelFileNotOnly"));
+      expect(await exists(join(testDir, "src", "services", "greeting.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "stores"))).toBe(false);
 
       const configTs = await readTextFile(
         join(testDir, "src", "config", "main.ts"),
@@ -220,6 +301,18 @@ describe("init (cmd/init.ts)", () => {
       expect(denoJson).toContain('"dev":');
       expect(denoJson).not.toContain("tailwindcss");
       expect(denoJson).not.toMatch(/"preact":\s*"npm:preact/);
+      expect(denoJson).not.toContain("@dreamer/store");
+
+      const indexTs = await readTextFile(
+        join(testDir, "src", "routes", "index.ts"),
+      );
+      expect(indexTs).toContain(
+        'ctx.container.get<GreetingService>("greeting")',
+      );
+      expect(indexTs).toContain(".read()");
+      const apiMain = await readTextFile(join(testDir, "src", "main.ts"));
+      expect(apiMain).toContain('from "./services/plugin.ts"');
+      expect(apiMain).toContain("registerPlugin(servicePlugin)");
 
       await remove(parentDir, { recursive: true });
     },
@@ -257,6 +350,24 @@ describe("init (cmd/init.ts)", () => {
       expect(await exists(join(testDir, "src", "routes", "_app.tsx"))).toBe(
         false,
       );
+      expect(await exists(join(testDir, "src", "models", "mod.ts"))).toBe(
+        true,
+      );
+      expect(await exists(join(testDir, "src", "models", "greeting.ts"))).toBe(
+        false,
+      );
+      expect(await exists(join(testDir, "src", "services"))).toBe(false);
+      expect(await exists(join(testDir, "src", "stores"))).toBe(false);
+
+      const helloTs = await readTextFile(
+        join(testDir, "src", "routes", "hello.ts"),
+      );
+      expect(helloTs).toContain("Hello from dweb console");
+      expect(helloTs).not.toContain("GreetingService");
+      const consoleModel = await readTextFile(
+        join(testDir, "src", "models", "mod.ts"),
+      );
+      expect(consoleModel).toContain($tr("init.comments.modelFileDemo"));
 
       const configTs = await readTextFile(
         join(testDir, "src", "config", "main.ts"),
@@ -266,10 +377,14 @@ describe("init (cmd/init.ts)", () => {
       const mainTs = await readTextFile(join(testDir, "src", "main.ts"));
       expect(mainTs).not.toMatch(/^\s*app\.start\(\);?/m);
       expect(mainTs).toContain("dweb-cli run");
+      expect(mainTs).not.toContain("servicePlugin");
+      expect(mainTs).not.toContain("services/plugin.ts");
 
       const denoJson = await readTextFile(join(testDir, "deno.json"));
       expect(denoJson).toContain("run:hello");
       expect(denoJson).not.toContain('"dev":');
+      expect(denoJson).not.toContain("@dreamer/store");
+      expect(denoJson).not.toContain("@dreamer/plugins");
 
       await remove(parentDir, { recursive: true });
     },
@@ -311,6 +426,33 @@ describe("init (cmd/init.ts)", () => {
       expect(
         await exists(join(testDir, "src", "console", "routes", "hello.ts")),
       )
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "web", "stores", "home.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "web", "models", "home.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "api", "models", "greeting.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "api", "stores"))).toBe(false);
+      expect(
+        await exists(join(testDir, "src", "console", "models", "mod.ts")),
+      ).toBe(true);
+      expect(
+        await exists(
+          join(testDir, "src", "console", "models", "greeting.ts"),
+        ),
+      ).toBe(false);
+      expect(await exists(join(testDir, "src", "console", "services"))).toBe(
+        false,
+      );
+      expect(await exists(join(testDir, "src", "console", "stores"))).toBe(
+        false,
+      );
+      expect(await exists(join(testDir, "src", "common", "stores", "mod.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "common", "services", "mod.ts")))
+        .toBe(true);
+      expect(await exists(join(testDir, "src", "common", "models", "mod.ts")))
         .toBe(true);
 
       const apiConfig = await readTextFile(
@@ -395,6 +537,7 @@ describe("init (cmd/init.ts)", () => {
     expect(packageJson).toContain('"test": "dweb-cli test"');
     expect(packageJson).toContain("bun run");
     expect(packageJson).toContain("@dreamer/dweb");
+    expect(packageJson).toContain("@dreamer/store");
     expect(packageJson).toContain("@dreamer/test");
     expect(await exists(join(testDir, "tests", "unit", "example.test.ts")))
       .toBe(true);
@@ -417,7 +560,7 @@ describe("init (cmd/init.ts)", () => {
   });
 
   it(
-    "generate() View 引擎：首页须用 createSignal + .value",
+    "generate() View 引擎：首页 load 数据写入 store，再用 useStoreSignal 读取",
     async () => {
       const parentDir = await makeTempDir({ prefix: "dweb-init-view-" });
       const dir = join(parentDir, "view-app");
@@ -440,11 +583,18 @@ describe("init (cmd/init.ts)", () => {
         join(dir, "src", "routes", "index.tsx"),
       );
       expect(indexTsx).toContain(
-        'import { createSignal } from "@dreamer/view"',
+        'import { useStoreSignal } from "@dreamer/store/view"',
       );
-      expect(indexTsx).toContain("const count = createSignal(0)");
-      expect(indexTsx).toContain("count.value = count.value + 1");
+      expect(indexTsx).toContain("export function load(ctx: LoadContext)");
+      expect(indexTsx).toContain("applyHomePage(data)");
+      expect(indexTsx).toContain("useStoreSignal(homeStore)");
+      expect(indexTsx).toContain("state.increment()");
+      expect(indexTsx).not.toContain("createSignal");
       expect(indexTsx).not.toMatch(/\[count,\s*setCount\]\s*=\s*createSignal/);
+      const homeStoreTs = await readTextFile(
+        join(dir, "src", "stores", "home.ts"),
+      );
+      expect(homeStoreTs).toContain('defineStore("home"');
 
       const configTs = await readTextFile(
         join(dir, "src", "config", "main.ts"),
@@ -454,6 +604,7 @@ describe("init (cmd/init.ts)", () => {
 
       const denoJson = await readTextFile(join(dir, "deno.json"));
       expect(denoJson).toContain("@dreamer/view");
+      expect(denoJson).toContain("@dreamer/store");
       expect(denoJson).toContain('"jsxImportSource": "@dreamer/view"');
       expect(denoJson).not.toContain("jsx.d.ts");
       expect(await exists(join(dir, "jsx.d.ts"))).toBe(false);
@@ -483,6 +634,7 @@ describe("init (cmd/init.ts)", () => {
         plugins: "1.0.0",
         storage: "1.1.0",
         view: "1.0.0",
+        store: "2.0.0",
       },
     );
     const parsed = JSON.parse(denoJson);

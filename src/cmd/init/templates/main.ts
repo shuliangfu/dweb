@@ -45,7 +45,6 @@ import { App } from "@dreamer/dweb";
 
 const app = new App({
   kind: "console",
-  // plugins: [myPlugin],
   // middlewares: [myMiddleware],
 });
 
@@ -61,13 +60,15 @@ ${commentLine}
  */
 
 import { App } from "@dreamer/dweb";
+import { servicePlugin } from "./services/plugin.ts";
 ${style.stylePluginImport}
 ${style.staticImport}
 
 const app = new App();
+
+app.registerPlugin(servicePlugin);
 ${style.stylePluginBlock}
 ${style.staticPluginBlock}
-
 app.start();
 `;
 }

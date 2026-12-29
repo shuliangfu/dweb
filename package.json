@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/dweb",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "A full-stack Web framework compatible with Deno, Bun and Node.js, integrating @dreamer/* libraries for an out-of-the-box development experience.",
   "type": "module",
   "license": "Apache-2.0",
@@ -67,7 +67,7 @@
     "@dreamer/websocket": "npm:@jsr/dreamer__websocket@^1.1.0",
     "autoprefixer": "^10.7.1",
     "chart.js": "npm:chart.js@4.6.3",
-    "cssnano": "^10.2.0",
+    "cssnano": "^10.3.0",
     "lightningcss": "1.33.0",
     "postcss": "^8.5.35",
     "preact": "^11.3.0",
