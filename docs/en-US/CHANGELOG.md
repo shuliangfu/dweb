@@ -180,10 +180,8 @@ and this project adheres to
 - **Client page transition `transition`**: `render.transition` sets the shared
   effect, and a page may override it with `export const transition`. The page
   export can be an effect name, an options object, or a sync or async
-  `async function (ctx: PageContext)`. The function may return an effect name or
+  `async function (ctx: LoadContext)`. The function may return an effect name or
   options; returning nothing leaves the shared setting in place.
-- **`PageContext`**: the same type as `LoadContext`, exported from
-  `@dreamer/dweb`.
 - **CSR `_loading`**: `routes/_loading.tsx` and a `_loading.tsx` in any
   directory under `routes` at any depth (e.g. `routes/a/b/c/_loading.tsx`;
   looked up upward, nearest wins, no depth limit) replace the fullscreen

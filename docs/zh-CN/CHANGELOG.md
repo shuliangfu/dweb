@@ -158,8 +158,7 @@
 - **客户端页面切换效果 `transition`**：`render.transition` 设置共用效果，页面可
   `export const transition`
   覆盖。页面导出可以是效果名、配置对象，或同步／异步方法
-  `async function (ctx: PageContext)`。方法返回效果名或配置对象；不返回则不覆盖共用设置。
-- **`PageContext`**：与 `LoadContext` 相同，从 `@dreamer/dweb` 导出。
+  `async function (ctx: LoadContext)`。方法返回效果名或配置对象；不返回则不覆盖共用设置。
 - **CSR `_loading`**：`routes/_loading.tsx` 和 `routes` 下任意多层目录中的
   `_loading.tsx`（如
   `routes/a/b/c/_loading.tsx`，逐级向上查找，就近生效，层数不设上限） 覆盖全屏
