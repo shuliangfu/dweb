@@ -4,16 +4,29 @@
 
 ## 📋 Test Overview
 
-| Item             | Value                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Framework        | 3.17.0                                                                                                                                                             |
-| Test framework   | @dreamer/test@^1.2.6                                                                                                                                               |
-| Test date        | 2026-12-29 (Asia/Shanghai)                                                                                                                                         |
-| Test environment | Official GitHub Actions CI for this release is recorded in the v3.17.0 section below. Local full-suite counts were not re-run and stay in the historical sections. |
+| Item             | Value                                                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework        | 3.18.0                                                                                                                                                               |
+| Test framework   | @dreamer/test@^1.2.6                                                                                                                                                 |
+| Test date        | 2026-12-29 (Asia/Shanghai)                                                                                                                                           |
+| Test environment | Official GitHub Actions CI for this release is recorded in the v3.18.0 section below. Local full-suite counts were not finished and stay in the historical sections. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.18.0 release check (2026-12-29)
+
+Release 3.18.0 adds `_app` `load`, route view props for the page, `_layout`, and
+`_app`, and GET `query` read from the request URL when the route match has none.
+It also calls router `getSpecialFile("_app")` with its receiver on
+`GET /__data`. Official GitHub Actions CI on `dev` for commit `2bc1866c` was
+green in all 9 jobs before the release
+(https://github.com/shuliangfu/dweb/actions/runs/52499747318). A local Deno run
+of `tests/unit`, `tests/integration`, and `tests/e2e` reported 1678 passed, 0
+failed, and 10 ignored. The Bun end-to-end run after that was stopped before it
+finished, so this release does not record a new local full-suite total. The
+counts below are unchanged from earlier versions.
 
 ### v3.17.0 release check (2026-12-29)
 

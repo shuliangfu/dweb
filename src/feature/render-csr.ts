@@ -40,6 +40,11 @@ import {
   serializeJsonForInlineScript,
 } from "../utils/security.ts";
 import { loadRouteModule } from "./load-route-module.ts";
+import {
+  callModuleLoad,
+  resolvePageQuery,
+  routeViewProps,
+} from "./route-props.ts";
 import { collectLayoutPathsForRoute } from "./nested-special.ts";
 import {
   buildCsrLoadingOverlayHtml,
@@ -175,11 +180,7 @@ export function createRendererCSR(
     try {
       if (match.isApi) return null;
 
-      const ctx = _ctx as {
-        url?: { href?: string };
-        request?: Request;
-        path?: string;
-      };
+      const ctx = _ctx as HttpContext;
       const appPath = router.getSpecialFile("_app");
       const layoutPaths = (
         typeof router.getLayoutPathsForPath === "function"
@@ -192,11 +193,11 @@ export function createRendererCSR(
         routesDirPath,
       };
 
-      let AppComponent: unknown = null;
+      let appModule: Record<string, unknown> | null = null;
       if (appPath) {
-        const appModule = await loadRouteModule(appPath, loadOpts);
-        AppComponent = appModule?.default ?? appModule?.App;
+        appModule = await loadRouteModule(appPath, loadOpts);
       }
+      const AppComponent = appModule?.default ?? appModule?.App ?? null;
 
       if (!AppComponent) {
         const routeHintFb = routeRelativeHintFromMatch(
@@ -270,31 +271,32 @@ export function createRendererCSR(
         .map((m) => m?.default ?? m?.Layout)
         .filter((c): c is NonNullable<typeof c> => c != null);
 
-      // 为每个 _layout 模块调用 load（若存在），并将返回值作为该层 layout 的 props.data（CSR 首屏 shell 使用）
-      /** Bun 等环境下 `ctx.request` 可能未挂接，与 hybrid 一致用 {@link requestFromHttpContext} 兜底 */
-      const csrLoadContext = createLoadContext({
+      // CSR 首屏 shell 的 load。match.query 在只匹配 pathname 时是空的，GET 参数从 ctx 或 URL 取。
+      const requestParams = match.params ?? {};
+      const requestQuery = resolvePageQuery({
+        matchQuery: match.query,
+        ctxQuery: ctx.query,
+        href: ctx?.url?.href ?? ctx?.path ?? "/",
+      });
+      const loadContext = createLoadContext({
         app,
         container,
-        req: requestFromHttpContext(ctx as HttpContext),
+        req: requestFromHttpContext(ctx),
         url: ctx?.url?.href ?? ctx?.path ?? "/",
-        params: match.params ?? {},
-        query: match.query ?? {},
+        params: requestParams,
+        query: requestQuery,
         session: (ctx as { session?: SessionData }).session,
         res: createServerResponse(),
         matchedRoute: snapshotMatchedRoute(match.route),
       });
+      const appLoaded = await callModuleLoad(appModule, loadContext);
+      if (appLoaded instanceof Response) return appLoaded;
+      const appProps = routeViewProps(loadContext, appLoaded?.data);
       const layoutPropsList: Array<Record<string, unknown>> = [];
       for (const mod of layoutModules as Array<Record<string, unknown>>) {
-        if (!mod || typeof mod.load !== "function") {
-          layoutPropsList.push({});
-          continue;
-        }
-        const raw = await mod.load(csrLoadContext);
-        if (raw instanceof Response) {
-          return raw;
-        }
-        const data = (raw as Record<string, unknown> | null) ?? {};
-        layoutPropsList.push({ data });
+        const loaded = await callModuleLoad(mod, loadContext);
+        if (loaded instanceof Response) return loaded;
+        layoutPropsList.push(routeViewProps(loadContext, loaded?.data));
       }
 
       // CSR 首屏：执行当前路由的 load()，将结果注入 __DATA__；并解析 metadata 注入 head（title/description）
@@ -313,22 +315,10 @@ export function createRendererCSR(
       if (fullPath) {
         const pageModule = pageModuleEarly;
         if (pageModule) {
-          const loadContext = createLoadContext({
-            app,
-            container,
-            req: requestFromHttpContext(ctx as HttpContext),
-            url: ctx?.url?.href ?? ctx?.path ?? "/",
-            params: match.params ?? {},
-            query: match.query ?? {},
-            session: (ctx as { session?: SessionData }).session,
-            res: createServerResponse(),
-            matchedRoute: snapshotMatchedRoute(match.route),
-          });
           if (typeof pageModule.load === "function") {
-            const pageProps: Record<string, unknown> = {
-              params: match.params,
-              query: match.query,
-            };
+            const pageProps: Record<string, unknown> = routeViewProps(
+              loadContext,
+            );
             const raw = await pageModule.load(loadContext);
             if (raw instanceof Response) {
               return raw;
@@ -350,8 +340,8 @@ export function createRendererCSR(
               page: pageProps,
               route: (match.route as { path?: string }).path ?? "",
               pathname: (ctx.path || "/").replace(/\/$/, "") || "/",
-              params: match.params,
-              query: match.query,
+              params: requestParams,
+              query: requestQuery,
               component: normalizedComponent,
               layoutData: pageSkipLayouts ? [] : layoutPropsList,
             };
@@ -369,11 +359,11 @@ export function createRendererCSR(
                   .trim()
               : rawComponent;
             hydrationData = {
-              page: { params: match.params, query: match.query },
+              page: routeViewProps(loadContext),
               route: (match.route as { path?: string }).path ?? "",
               pathname: (ctx.path || "/").replace(/\/$/, "") || "/",
-              params: match.params,
-              query: match.query,
+              params: requestParams,
+              query: requestQuery,
               component: normalizedComponent,
               layoutData: pageSkipLayouts ? [] : layoutPropsList,
             };
@@ -425,7 +415,7 @@ export function createRendererCSR(
       const layouts: Array<
         { component: unknown; props?: Record<string, unknown> }
       > = [
-        { component: AppComponent },
+        { component: AppComponent, props: appProps },
       ];
       if (!pageSkipLayouts) {
         layoutComponents.forEach((LayoutComponent, i) => {

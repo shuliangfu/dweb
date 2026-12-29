@@ -7,6 +7,70 @@
 
 ---
 
+## [3.18.0] - 2026-12-29
+
+### 新增
+
+- **`_app` 的 `load`**：`_app.tsx` 可以像 `_layout.tsx` 一样导出 `load(ctx)`。
+  框架调用它，把返回值放进 `props.data`，不会把返回值展开到 props 上。`load`
+  返回 `Response` 时，框架直接送出这个响应，不再继续渲染。`_app`、布局、页面
+  都可以这样跳转。SSR、hybrid、CSR、SSG 的首次绘制，以及 `GET /__data`，都会
+  调用这个 `load`。客户端切换路由不会再次渲染文档壳，因此那次导航不会再次渲染
+  `_app`。
+- **路由视图 props**：`routeViewProps` 为页面、每一层 `_layout` 和 `_app`
+  生成同一份 props。View、Preact、React 收到的是同一份对象。这个名字指路由
+  视图，不是只给 View 引擎。
+  - `params`：路由参数。`/user/:id` 得到 `{ id: "42" }`。
+  - `query`：GET 参数。路由按 pathname 匹配，匹配结果里的 query 经常是空对象。
+    取值顺序是：非空的路由匹配 query、非空的 HTTP 上下文 query、请求 URL 的
+    search。`?b=` 的值保持 `""`。重复键保留最后一个。`GET /__data` 也保留空值。
+  - `cookies`：Cookie 头解析成的记录。这份记录会写进 HTML 和 `GET /__data`。
+  - `path` 与 `pathname`：规范化后的 pathname。去掉末尾斜杠，根路径仍是 `/`。
+    `path` 与 `pathname` 相同。
+  - `search`：带 `?` 的查询串；没有查询时是 `""`。
+  - `url`：这次渲染使用的请求 URL。`GET /__data` 是页面路径加 `search`，不带
+    origin。SSG 是 `http://127.0.0.1` 加路径和 `search`。SSG 没有请求 Cookie，
+    所以 `cookies` 是 `{}`。
+  - `method`：大写 HTTP 方法。没有或为空时是 `GET`。
+  - `requestId`：请求 id 字符串；请求上没有时是 `""`。
+  - `data`：本文件 `load(ctx)` 的返回值。该文件没有 `load` 时不带这个字段。
+    `_layout` 和 `_app` 的 `load` 返回 `null` 或 `undefined` 时是 `{}`。页面
+    `load` 只有在返回值存在时才写入 `props.data`，例如一个对象。返回 `null` 或
+    `undefined` 时，页面 props 上没有 `data`。
+  - `children`：只在 `_layout` 和 `_app` 上，由渲染器传入，不属于 `load`。
+- **留在 `load(ctx)` 上的字段**：`headers` 和 `req` / `request` 可能带有
+  `Authorization`。`session` 留在上下文上。`res`、`app`、`container` 是服务端
+  对象。`body` 不复制。`clientIp` 和 `remoteAddr` 是访问者地址。`matchedRoute`
+  是磁盘上的路由文件路径。错误页仍然只收到 `{ error, stack? }`，不用这组路由
+  视图 props。
+- **init 脚手架**：生成的 `AppProps`、`LayoutProps` 和页面 props 类型列出上面的
+  请求字段。`_app` 的文档壳不变：`html`、`head`、`title`、`description`、
+  `body`、`#app`。脚手架不新增应用级 model、service 或 store。示例组件仍然只
+  读取自己要渲染的字段，包括 `data`。
+- **危险键**：props 上的 `params`、`query`、`cookies` 会去掉 `__proto__`、
+  `constructor`、`prototype`，以及含有 NUL 的键。
+
+### 变更
+
+- **客户端页面 props**：客户端切换路由后，页面 props 会按 `params`、`query`、
+  `cookies`、`path`、`pathname`、`search`、`url`、`method`、`requestId`、 `data`
+  重新组装。
+- **集成测试临时目录**：`tests/data` 下的临时目录在 `afterAll` 里删除；即使切回
+  原来的工作目录失败也会删。测试进程退出时再扫一遍，删掉留下的
+  `dweb-integration-*`、`dweb-api-init-parent-*`、`dweb-console-init-parent-*`。
+  带 `deno.json` 的残留目录会变成 workspace 成员，使 `deno test tests` 报找不到
+  测试模块。
+- **`deno.lock`**：删掉当前工作区不再引用的 specifier。`deno.json` 里的版本范围
+  没有改，包括 `@dreamer/render@^1.5.7`、`@dreamer/router@^1.2.4`、
+  `@dreamer/plugins@^1.3.0`、`@dreamer/view@^3.2.0`、`@dreamer/test@^1.2.6`。
+
+### 修复
+
+- **`GET /__data` 与 `_app`**：数据请求把 `getSpecialFile` 拆出来调用，`this`
+  丢失，读取 `this.specialFiles` 时抛错，响应失败。现在按路由器上的方法调用。
+  客户端导航可以再次读到 `_app` 的数据。浏览器端到端测试会因为文档标题为空而
+  超时，原因就是这里。
+
 ## [3.17.0] - 2026-12-29
 
 ### 新增
@@ -158,8 +222,7 @@
 - **客户端页面切换效果 `transition`**：`render.transition` 设置共用效果，页面可
   `export const transition`
   覆盖。页面导出可以是效果名、配置对象，或同步／异步方法
-  `async function (ctx: PageContext)`。方法返回效果名或配置对象；不返回则不覆盖共用设置。
-- **`PageContext`**：与 `LoadContext` 相同，从 `@dreamer/dweb` 导出。
+  `async function (ctx: LoadContext)`。方法返回效果名或配置对象；不返回则不覆盖共用设置。
 - **CSR `_loading`**：`routes/_loading.tsx` 和 `routes` 下任意多层目录中的
   `_loading.tsx`（如
   `routes/a/b/c/_loading.tsx`，逐级向上查找，就近生效，层数不设上限） 覆盖全屏

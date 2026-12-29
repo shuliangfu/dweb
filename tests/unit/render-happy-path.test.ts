@@ -152,6 +152,34 @@ export async function load() {
 }
 `;
 
+const APP_QUERY_SRC = `import { h } from "preact";
+export default function App(props) {
+  const mark = props.data && props.data.mark ? props.data.mark : "";
+  const empty = props.data && props.data.empty === "" ? "yes" : "no";
+  const ck = props.cookies && props.cookies.secret ? props.cookies.secret : "";
+  return h("html", null,
+    h("body", null, h("div", { id: "app" },
+      "APP_MARK:", mark, ":AEMPTY:", empty, ":ACK:", ck, props.children)));
+}
+export function load(ctx) {
+  return { mark: ctx.query.q || "", empty: ctx.query.empty ?? "missing" };
+}
+`;
+
+const PAGE_QUERY_SRC = `import { h } from "preact";
+export default function Home(props) {
+  const q = props.query && props.query.q ? props.query.q : "";
+  const d = props.data && props.data.q ? props.data.q : "";
+  const empty = props.query && props.query.empty === "" ? "yes" : "no";
+  const ck = props.cookies && props.cookies.secret ? props.cookies.secret : "";
+  return h("div", null, "PQ:", q, ":PD:", d, ":EMPTY:", empty, ":PCK:", ck,
+    ":PATH:", props.pathname, ":SEARCH:", props.search, ":METH:", props.method);
+}
+export function load(ctx) {
+  return { q: ctx.query.q || "", empty: ctx.query.empty ?? "missing" };
+}
+`;
+
 describe("render happy-path — SSR", () => {
   let testDir: string;
   let originalCwd: string;
@@ -313,6 +341,67 @@ describe("render happy-path — SSR", () => {
       if (prev === undefined) deleteEnv("RUNTIME_ENV");
       else setEnv("RUNTIME_ENV", prev);
     }
+  });
+
+  it("reads GET query when match.query and ctx.query are empty, and passes _app load as props.data", async () => {
+    const appDataPath = join(routeDir, "_app-data.tsx");
+    const queryPagePath = join(routeDir, "query-page.tsx");
+    await writeTextFile(appDataPath, APP_QUERY_SRC);
+    await writeTextFile(queryPagePath, PAGE_QUERY_SRC);
+    const { container, config } = setup();
+    const router = {
+      getSpecialFile: (name: string) =>
+        name === "_app" ? appDataPath : undefined,
+      getLayoutPathsForPath: () => [],
+      getRoutes: () => [],
+    } as unknown as Router;
+    const renderer = createRendererSSR(container, router, config);
+    const url = new URL("http://127.0.0.1/home?q=from-get&empty=");
+    const ctx = {
+      request: new Request(url, { headers: { Cookie: "secret=s3cret" } }),
+      path: "/home",
+      method: "GET",
+      url,
+      headers: new Headers({ Cookie: "secret=s3cret" }),
+      query: {},
+      cookies: {
+        get: () => undefined,
+        set: () => {},
+        remove: () => {},
+        getAll: () => ({}),
+      },
+    } as HttpContext;
+    const match = {
+      isApi: false,
+      route: {
+        path: "/home",
+        file: "query-page.tsx",
+        fullPath: queryPagePath,
+        type: "static",
+        isApi: false,
+        isSpecial: false,
+      },
+      params: { id: "42" },
+      query: {},
+      fullPath: "/home",
+      meta: {},
+    } as unknown as RouteMatch;
+    const res = await renderer(ctx, match);
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(200);
+    const html = await res!.text();
+    expect(html).toContain("APP_MARK:from-get");
+    expect(html).toContain("AEMPTY:yes");
+    expect(html).toContain("PQ:from-get");
+    expect(html).toContain("PD:from-get");
+    expect(html).toContain("EMPTY:yes");
+    expect(html).toContain("ACK:s3cret");
+    expect(html).toContain("PCK:s3cret");
+    expect(html).toContain("PATH:/home");
+    // 文本节点会把 & 转成 &amp;；__DATA__ 脚本里同一段 search 写成 \u0026。
+    expect(html).toContain("SEARCH:?q=from-get&amp;empty=");
+    expect(html).toContain("?q=from-get\\u0026empty=");
+    expect(html).toContain("METH:GET");
   });
 });
 

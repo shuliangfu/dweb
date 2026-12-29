@@ -146,11 +146,6 @@ export type LoadContext = Omit<HttpContext, "cookies" | "url" | "response"> & {
 };
 
 /**
- * 页面上下文。与 {@link LoadContext} 相同，之后页面相关导出统一使用本类型。
- */
-export type PageContext = LoadContext;
-
-/**
  * 文件路由 API 处理器参数类型：在 `@dreamer/server` 基础上下文上叠加 dweb 框架对象。
  *
  * - **页面 `load(ctx)`** 使用本文件的 {@link LoadContext}（`res` 在部分场景可选）。
@@ -188,6 +183,24 @@ function syntheticRequestForLoad(url: string): Request {
     ? urlStr
     : `http://127.0.0.1${urlStr.startsWith("/") ? urlStr : `/${urlStr}`}`;
   return new Request(href, { method: "GET", headers: new Headers() });
+}
+
+/**
+ * 把 URL search 解析成字符串表。
+ *
+ * 接受 `?a=1&b=` 或 `a=1&b=`。空字符串保留。重复键保留最后一个值。
+ */
+export function queryRecordFromSearch(
+  search: string | undefined | null,
+): Record<string, string> {
+  if (!search) return {};
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  if (!raw) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of new URLSearchParams(raw)) {
+    out[key] = value;
+  }
+  return out;
 }
 
 /**
@@ -280,6 +293,9 @@ export function createLoadContext(options: {
     : syntheticRequestForLoad(options.url);
   const pathname = pathnameFromHref(options.url);
   const search = searchFromHref(options.url);
+  const query = Object.keys(options.query).length > 0
+    ? options.query
+    : queryRecordFromSearch(search);
   const requestId = resolveRequestId(req.headers);
   const clientIp = resolveClientIp(req.headers, {
     trustProxy: trustProxyFromContainer(options.container),
@@ -296,7 +312,7 @@ export function createLoadContext(options: {
     method: req.method,
     headers: req.headers,
     params: options.params,
-    query: options.query,
+    query,
     body: undefined,
     error: undefined,
     url: options.url,

@@ -32,7 +32,11 @@ import {
   readAssetManifest,
   replaceAssetPathsInHtml,
 } from "../utils/asset-manifest.ts";
-import { sanitizeRequestParams } from "../utils/sanitize.ts";
+import {
+  callModuleLoad,
+  resolvePageQuery,
+  routeViewProps,
+} from "./route-props.ts";
 import {
   createDefaultErrorHtml,
   serializeJsonForInlineScript,
@@ -213,11 +217,13 @@ export function createRendererSSR(
 
       const AppComponent = appModule?.default ?? appModule?.App ?? null;
 
-      // 准备页面属性（params/query 做安全过滤，防止原型污染等）
-      const pageProps: Record<string, unknown> = {
-        params: sanitizeRequestParams(match.params),
-        query: sanitizeRequestParams(match.query),
-      };
+      // 路由匹配只用 pathname 时 match.query 是空对象。GET 参数从 ctx.query 或请求 URL 取。
+      const requestParams = match.params ?? {};
+      const requestQuery = resolvePageQuery({
+        matchQuery: match.query,
+        ctxQuery: ctx.query,
+        href: ctx.url?.href || ctx.path,
+      });
 
       const url = ctx.url?.href || ctx.path;
       const loadContext = createLoadContext({
@@ -225,30 +231,29 @@ export function createRendererSSR(
         container,
         req: requestFromHttpContext(ctx),
         url,
-        params: match.params ?? {},
-        query: match.query ?? {},
+        params: requestParams,
+        query: requestQuery,
         session: (ctx as { session?: SessionData }).session,
         res: createServerResponse(),
         matchedRoute: snapshotMatchedRoute(match.route),
       });
+      const pageProps: Record<string, unknown> = routeViewProps(loadContext);
 
-      // 为每个 _layout 模块调用 load（若存在），并将返回值作为该层 layout 的 props.data
+      const appLoaded = await callModuleLoad(appModule, loadContext);
+      if (appLoaded instanceof Response) return appLoaded;
+      const appProps = routeViewProps(loadContext, appLoaded?.data);
+
+      // 为每个 _layout 模块调用 load（若存在），并将返回值作为该层 layout 的 props.data。
+      // params / query / cookies 与页面、_app 相同。渲染器再包入 children。
       // Page inheritLayout=false → skip layout loads entirely.
       const layoutPropsList: Array<Record<string, unknown>> = [];
       if (!pageSkipLayouts) {
         for (
           const mod of layoutModules as Array<Record<string, unknown> | null>
         ) {
-          if (!mod || typeof mod.load !== "function") {
-            layoutPropsList.push({});
-            continue;
-          }
-          const raw = await mod.load(loadContext);
-          if (raw instanceof Response) {
-            return raw;
-          }
-          const data = (raw as Record<string, unknown> | null) ?? {};
-          layoutPropsList.push({ data });
+          const loaded = await callModuleLoad(mod, loadContext);
+          if (loaded instanceof Response) return loaded;
+          layoutPropsList.push(routeViewProps(loadContext, loaded?.data));
         }
       }
 
@@ -305,7 +310,7 @@ export function createRendererSSR(
 
       // App 组件作为最外层布局
       if (AppComponent) {
-        layouts.push({ component: AppComponent });
+        layouts.push({ component: AppComponent, props: appProps });
       }
 
       // 布局链作为中间层（从外到内依次包裹），传入各层 load 的返回值作为 props.data
@@ -360,8 +365,8 @@ export function createRendererSSR(
           page: pageProps,
           route: match.route.path,
           pathname: hydrationPathname,
-          params: match.params,
-          query: match.query,
+          params: pageProps.params as Record<string, string>,
+          query: pageProps.query as Record<string, string>,
           component: normalizedComponent,
           layoutData: layoutPropsList,
         };

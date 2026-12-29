@@ -187,8 +187,13 @@ if (g.process?.exit) g.process.exit(0);
     });
 
     afterAll(async () => {
-      chdir(originalCwd);
-      await remove(testDir, { recursive: true });
+      try {
+        if (originalCwd) chdir(originalCwd);
+      } finally {
+        if (testDir) {
+          await remove(testDir, { recursive: true }).catch(() => {});
+        }
+      }
     });
 
     it("App 应能加载 config 并注册生命周期钩子", async () => {

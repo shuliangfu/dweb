@@ -29,7 +29,11 @@ import type { AppConfig, IApp } from "../types/app.ts";
 import { replaceAssetPathsInHtml } from "../utils/asset-manifest.ts";
 import { $tr } from "../utils/i18n.ts";
 import { getLogger } from "../utils/logger.ts";
-import { sanitizeRequestParams } from "../utils/sanitize.ts";
+import {
+  callModuleLoad,
+  resolvePageQuery,
+  routeViewProps,
+} from "./route-props.ts";
 import {
   createDefaultErrorHtml,
   serializeJsonForInlineScript,
@@ -204,39 +208,39 @@ export function createRendererHybrid(
         .map((m) => m?.default ?? m?.Layout)
         .filter((c): c is NonNullable<typeof c> => c != null);
 
-      // 准备页面属性（params/query 做安全过滤，防止原型污染等）
-      const pageProps: Record<string, unknown> = {
-        params: sanitizeRequestParams(match.params),
-        query: sanitizeRequestParams(match.query),
-      };
+      const requestParams = match.params ?? {};
+      const requestQuery = resolvePageQuery({
+        matchQuery: match.query,
+        ctxQuery: ctx.query,
+        href: ctx.url.href,
+      });
 
       const loadContext = createLoadContext({
         app,
         container,
         req: requestFromHttpContext(ctx),
         url: ctx.url.href,
-        params: match.params ?? {},
-        query: match.query ?? {},
+        params: requestParams,
+        query: requestQuery,
         session: (ctx as { session?: SessionData }).session,
         res: createServerResponse(),
         matchedRoute: snapshotMatchedRoute(match.route),
       });
+      const pageProps: Record<string, unknown> = routeViewProps(loadContext);
 
-      // 为每个 _layout 模块调用 load（若存在），并将返回值作为该层 layout 的 props.data
+      const appLoaded = await callModuleLoad(appModule, loadContext);
+      if (appLoaded instanceof Response) return appLoaded;
+      const appProps = routeViewProps(loadContext, appLoaded?.data);
+
+      // 为每个 _layout 模块调用 load（若存在），并将返回值作为该层 layout 的 props.data。
+      // params / query / cookies 与页面、_app 相同。渲染器再包入 children。
       // Page inheritLayout=false → skip layout loads entirely.
       const layoutPropsList: Array<Record<string, unknown>> = [];
       if (!pageSkipLayouts) {
         for (const mod of modulesToUse as Array<Record<string, unknown>>) {
-          if (!mod || typeof mod.load !== "function") {
-            layoutPropsList.push({});
-            continue;
-          }
-          const raw = await mod.load(loadContext);
-          if (raw instanceof Response) {
-            return raw;
-          }
-          const data = (raw as Record<string, unknown> | null) ?? {};
-          layoutPropsList.push({ data });
+          const loaded = await callModuleLoad(mod, loadContext);
+          if (loaded instanceof Response) return loaded;
+          layoutPropsList.push(routeViewProps(loadContext, loaded?.data));
         }
       }
 
@@ -257,7 +261,7 @@ export function createRendererHybrid(
 
       // App 组件作为最外层布局（Hybrid 必须，负责渲染 <html><body><div id="app">）
       if (AppComponent) {
-        layouts.push({ component: AppComponent });
+        layouts.push({ component: AppComponent, props: appProps });
       } else {
         const msg = appPath
           ? $tr("errors.hybridAppLoadFailed", { path: appPath })
@@ -355,8 +359,8 @@ export function createRendererHybrid(
         page: pageProps,
         route: match.route.path,
         pathname: hydrationPathname,
-        params: match.params,
-        query: match.query,
+        params: pageProps.params as Record<string, string>,
+        query: pageProps.query as Record<string, string>,
         component: normalizedComponent,
         layoutData: layoutPropsList,
       };

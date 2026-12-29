@@ -1222,6 +1222,13 @@ entry); `_app.tsx` is the root component for hydration and CSR. Put custom
 client logic in `_app.tsx`; `useEffect` runs only on the client and does not
 affect SSR.
 
+**`_app` props**: `children`, `params`, `query`, `cookies`, `path`, `pathname`,
+`search`, `url`, `method`, and `requestId`. Export `load(ctx)` and the return
+value is `props.data`. These are the same request fields a page receives, plus
+`children`. Meanings are in [Route view props](#route-view-props). A client
+navigation does not render `_app` again, so this `load` runs for the document
+shell and for `GET /__data`, not on later in-app route changes.
+
 #### Layout component
 
 ```typescript
@@ -1244,6 +1251,12 @@ export default function Layout(
   );
 }
 ```
+
+**`_layout` props**: `children`, `params`, `query`, `cookies`, `path`,
+`pathname`, `search`, `url`, `method`, and `requestId`. Export `load(ctx)` and
+the return value is `props.data`. Each layout file in the chain has its own
+`load`. These are the same request fields a page receives, plus `children`.
+Meanings are in [Route view props](#route-view-props).
 
 #### 404 page
 
@@ -1318,36 +1331,38 @@ export default function User({ params }: { params: { id: string } }) {
 }
 ```
 
-#### CSR / Hybrid: use `load` for data—no manual API requests
+`params` is one route view prop. The page also receives `query`, `cookies`,
+`path`, `pathname`, `search`, `url`, `method`, `requestId`, and `data`. See
+[Route view props](#route-view-props).
 
-In **CSR** and **Hybrid** modes, you **do not need to write API requests** in
-your pages (e.g. `fetch("/api/xxx")`). Export a **`load`** function in the route
-file that returns the data; the framework runs it on the server and passes the
-return value to the page component as **props**.
+#### `load` data on the page, `_layout`, and `_app`
 
-- **First paint**: The server runs the current route’s `load()` and injects the
-  result into the page (or, in CSR, into `globalThis.__DATA__` for the client).
-- **Client-side navigation**: When changing routes, the framework automatically
-  requests `GET /__data` with the target path in the `x-dweb-pathname` header;
-  the server runs that route’s `load()` and returns JSON, which becomes the page
-  props—no manual `fetch` in your code.
+In **SSR**, **CSR**, **Hybrid**, and **SSG**, export **`load`** on a page,
+`_layout`, or `_app`. The framework runs it on the server. You do not write
+`fetch("/api/xxx")` in the component for that data. The return value is
+**`props.data`**. It is not spread onto the other props.
 
-You only need to **implement `load` and return the data**; the page receives it
-via props.
+- **First paint**: The server runs `_app` `load`, then each `_layout` `load`
+  from the outside in, then the page `load`. CSR puts the result in
+  `globalThis.__DATA__`.
+- **Client-side navigation**: The framework requests `GET /__data` with the
+  target path in the `x-dweb-pathname` header. The JSON includes the page and
+  layout `load` results. `_app` is the document shell and is not rendered again.
 
 ```typescript
 // src/routes/users/index.tsx
 import type { LoadContext } from "jsr:@dreamer/dweb/types";
 
-/** Framework runs load on the server; in CSR/Hybrid the client gets this via /__data—no manual fetch */
+/** Framework runs load on the server. CSR/Hybrid client navigations read it from /__data. */
 export async function load(ctx: LoadContext) {
   const list = await getUsersFromDb(ctx);
   return { list };
 }
 
-export default function Users(
-  { list }: { list: { id: string; name: string }[] },
-) {
+export default function Users(props: {
+  data?: { list: { id: string; name: string }[] };
+}) {
+  const list = props.data?.list ?? [];
   return (
     <div>
       <h1>User list</h1>
@@ -1356,6 +1371,35 @@ export default function Users(
   );
 }
 ```
+
+#### Route view props
+
+A page, every `_layout`, and `_app` receive the same request fields. View,
+Preact, and React use this same props object. `_layout` and `_app` also receive
+`children`.
+
+| Prop        | Page | `_layout` | `_app` | Meaning                                                                                                                                                         |
+| ----------- | ---- | --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `params`    | yes  | yes       | yes    | Route params, such as `{ id: "42" }` for `/user/:id`                                                                                                            |
+| `query`     | yes  | yes       | yes    | GET query. An empty route-match query is read from the request URL. `?b=` stays `""`. Duplicate keys keep the last value                                        |
+| `cookies`   | yes  | yes       | yes    | Cookie header as a record. The record is included in the HTML and in `GET /__data`                                                                              |
+| `path`      | yes  | yes       | yes    | Normalized pathname. Same value as `pathname`                                                                                                                   |
+| `pathname`  | yes  | yes       | yes    | Normalized pathname. A trailing slash is removed. The root stays `/`                                                                                            |
+| `search`    | yes  | yes       | yes    | Query string including `?`, or `""` when there is no query                                                                                                      |
+| `url`       | yes  | yes       | yes    | Request URL string. `GET /__data` uses the page path plus `search`, without an origin. SSG uses `http://127.0.0.1` plus the path and `search`                   |
+| `method`    | yes  | yes       | yes    | HTTP method in uppercase. A missing or empty method is `GET`                                                                                                    |
+| `requestId` | yes  | yes       | yes    | Request id string, or `""` when the request has none                                                                                                            |
+| `data`      | yes  | yes       | yes    | Return value of this file's `load(ctx)`. Absent when that file does not export `load`. For `_layout` and `_app`, `null` or `undefined` from `load` becomes `{}` |
+| `children`  | no   | yes       | yes    | Inner page or layout, passed by the renderer. Not part of `load`                                                                                                |
+
+`headers`, `req`, `session`, `res`, `app`, `container`, `clientIp`, and
+`matchedRoute` stay on `load(ctx)`. They are not copied onto props. Read them in
+`load` and return only what the component should render as `data`.
+
+`load` may return a `Response`. The framework sends that response and skips the
+rest of the render. That is how a redirect from `_app`, a layout, or a page is
+done. A page `load` sets `props.data` only when the return value is present,
+such as an object. `null` or `undefined` leaves `data` off the page props.
 
 ### Special files reference
 
@@ -1373,6 +1417,8 @@ export default function Users(
 - Files starting with `_` are special and do not generate routes
 - `_app.tsx` is required for HTML structure
 - Other special files are optional
+- A page, `_layout`, and `_app` share the [route view props](#route-view-props).
+  `_layout` and `_app` also receive `children`, and each may export `load`
 
 **Route naming**:
 
@@ -2112,8 +2158,7 @@ manual reload.
 | `ConsoleContext`    | Console route context: args, options, arg/option/flag, keepAlive, and @dreamer/console prompts, output, tables, and progress |
 | `ConsoleMiddleware` | Global console middleware type                                                                                               |
 | `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                               |
-| `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                                     |
-| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it                                       |
+| `LoadContext`       | Page, layout, and `_app` `load(ctx)`, and page `transition(ctx)`                                                             |
 | `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                                                                   |
 | `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                                                           |
 | `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                                                              |
@@ -2270,27 +2315,31 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.17.0] - 2026-12-29
+### [3.18.0] - 2026-12-29
 
 ### Added
 
-- **Init data layer**: every app gets `models`. Web and API also get `services`.
-  Web also gets `stores` (`@dreamer/store@^2.0.0`). Console gets an empty
-  `models/mod.ts` and no `services`. Console-only projects omit
-  `@dreamer/plugins` and `@dreamer/store`. Multi-app `common/` gets `services`,
-  `models`, and `stores`.
-- **Service plugin**: `services/plugin.ts` registers services.
-  `app.registerPlugin(servicePlugin)` runs before `app.start()` on web and API.
-- **Page sample**: `load(ctx)` returns service data. The component writes
-  `props.data` into the store and renders from the store. Service methods are
-  `read()`.
-- **`ConsoleContext.keepAlive()`**: `await ctx.keepAlive()` stays pending until
-  `dweb-cli run --timeout` aborts `ctx.signal`. See
-  [Console context](#console-context).
+- **`_app` `load`**: `_app.tsx` exports `load(ctx)` like `_layout.tsx`. The
+  return value is `props.data` and is not spread onto props. A `Response` is
+  sent and rendering stops. `load` runs on the first SSR, hybrid, CSR, and SSG
+  paint, and on `GET /__data`. Client navigation does not render the document
+  shell again.
+- **Route view props**: the page, each `_layout`, and `_app` share `params`,
+  `query`, `cookies`, `path`, `pathname`, `search`, `url`, `method`,
+  `requestId`, and `data` on View, Preact, and React. `_layout` and `_app` also
+  receive `children`. `headers`, `req`, `session`, `res`, `app`, `container`,
+  `body`, `clientIp`, and `matchedRoute` stay on `load(ctx)`. GET `query` is
+  read from the request URL when the route match has none. `?b=` stays `""`.
+
+### Fixed
+
+- **`GET /__data`**: `_app` is loaded with the router method's `this` kept, so
+  client navigation receives `_app` data.
 
 ### Changed
 
-- **cssnano**: `^10.2.0` to `^10.3.0`.
+- **`deno.lock`**: unused specifier entries were removed. Import ranges in
+  `deno.json` are unchanged.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

@@ -1222,6 +1222,12 @@ export default function App(
 作为根组件参与水合与 CSR；自定义客户端逻辑放在 `_app.tsx` 即可，`useEffect`
 仅在客户端执行且不影响 SSR。
 
+**`_app` 的 props**：`children`、`params`、`query`、`cookies`、`path`、
+`pathname`、`search`、`url`、`method`、`requestId`。导出 `load(ctx)`
+时，返回值在 `props.data`。请求字段和页面相同，另外多一个 `children`。字段含义见
+[路由视图 props](#路由视图-props)。客户端切页不会再次渲染 `_app`，所以这次
+`load` 只在文档壳和 `GET /__data` 上执行，应用内后续切页不再执行。
+
 #### 布局组件
 
 ```typescript
@@ -1244,6 +1250,12 @@ export default function Layout(
   );
 }
 ```
+
+**`_layout` 的 props**：`children`、`params`、`query`、`cookies`、`path`、
+`pathname`、`search`、`url`、`method`、`requestId`。导出 `load(ctx)`
+时，返回值在 `props.data`。每一层布局文件有自己的
+`load`。请求字段和页面相同，另外多一个 `children`。字段含义见
+[路由视图 props](#路由视图-props)。
 
 #### 404 错误页面
 
@@ -1322,34 +1334,37 @@ export default function User({ params }: { params: { id: string } }) {
 }
 ```
 
-#### CSR / Hybrid：用 `load` 提供数据，无需手写 API 请求
+`params` 是路由视图 props 之一。页面还有
+`query`、`cookies`、`path`、`pathname`、
+`search`、`url`、`method`、`requestId`、`data`。见
+[路由视图 props](#路由视图-props)。
 
-在 **CSR** 和 **Hybrid** 模式下，**不需要在页面里手写 API 请求**（如
-`fetch("/api/xxx")`）。只要在路由文件中导出 **`load`**
-方法并返回需要的数据，框架会自动在服务端执行 `load()`，并把返回值作为 **props**
-传给页面组件。
+#### 页面、`_layout`、`_app` 的 `load` 数据
 
-- **首屏**：服务端执行当前路由的 `load()`，将结果注入页面（或 CSR 下注入
-  `globalThis.__DATA__` 供客户端首屏渲染）。
-- **客户端导航**：切换路由时，框架内部自动请求 `GET /__data`（目标路径放在
-  `x-dweb-pathname` 请求头），服务端执行对应路由的 `load()` 并返回
-  JSON，页面收到的就是 `load` 的返回值，无需自己发请求。
+**SSR**、**CSR**、**Hybrid**、**SSG** 里，页面、`_layout`、`_app` 都可以导出
+**`load`**。框架在服务端执行。组件里不用为这份数据再写
+`fetch("/api/xxx")`。返回值放在 **`props.data`**，不会摊到其它 props 上。
 
-只需**写好 `load` 方法、把数据 return 出去**，页面组件通过 props 直接使用即可。
+- **首屏**：服务端先执行 `_app` 的 `load`，再由外到内执行每一层 `_layout` 的
+  `load`，最后执行页面的 `load`。CSR 把结果放进 `globalThis.__DATA__`。
+- **客户端导航**：框架请求 `GET /__data`，目标路径在 `x-dweb-pathname`
+  请求头里。JSON 带上页面和布局的 `load` 结果。`_app`
+  是文档壳，切页时不会再渲染。
 
 ```typescript
 // src/routes/users/index.tsx
 import type { LoadContext } from "jsr:@dreamer/dweb/types";
 
-/** 框架会在服务端执行 load，CSR/Hybrid 下客户端自动通过 /__data 获取该返回值，无需手写 fetch */
+/** 框架在服务端执行 load。CSR/Hybrid 客户端切页从 /__data 读取。 */
 export async function load(ctx: LoadContext) {
   const list = await getUsersFromDb(ctx); // 或任意异步数据源
   return { list };
 }
 
-export default function Users(
-  { list }: { list: { id: string; name: string }[] },
-) {
+export default function Users(props: {
+  data?: { list: { id: string; name: string }[] };
+}) {
+  const list = props.data?.list ?? [];
   return (
     <div>
       <h1>用户列表</h1>
@@ -1358,6 +1373,34 @@ export default function Users(
   );
 }
 ```
+
+#### 路由视图 props
+
+页面、每一层 `_layout`、`_app` 收到同一组请求字段。View、Preact、React
+用的是同一份 props。`_layout` 和 `_app` 另外有 `children`。
+
+| Prop        | 页面 | `_layout` | `_app` | 含义                                                                                                                              |
+| ----------- | ---- | --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `params`    | 有   | 有        | 有     | 路由参数，例如 `/user/:id` 得到 `{ id: "42" }`                                                                                    |
+| `query`     | 有   | 有        | 有     | GET 参数。路由匹配没有 query 时，从请求 URL 读取。`?b=` 的值是 `""`。重复键保留最后一个                                           |
+| `cookies`   | 有   | 有        | 有     | Cookie 头解析成的记录。这份记录会写进 HTML 和 `GET /__data`                                                                       |
+| `path`      | 有   | 有        | 有     | 规范化后的 pathname，与 `pathname` 相同                                                                                           |
+| `pathname`  | 有   | 有        | 有     | 规范化后的 pathname。去掉末尾斜杠，根路径仍是 `/`                                                                                 |
+| `search`    | 有   | 有        | 有     | 带 `?` 的查询串；没有查询时是 `""`                                                                                                |
+| `url`       | 有   | 有        | 有     | 这次渲染使用的请求 URL。`GET /__data` 是页面路径加 `search`，不带 origin。SSG 是 `http://127.0.0.1` 加路径和 `search`             |
+| `method`    | 有   | 有        | 有     | 大写 HTTP 方法。没有或为空时是 `GET`                                                                                              |
+| `requestId` | 有   | 有        | 有     | 请求 id 字符串；请求上没有时是 `""`                                                                                               |
+| `data`      | 有   | 有        | 有     | 本文件 `load(ctx)` 的返回值。该文件没有 `load` 时不带这个字段。`_layout` 和 `_app` 的 `load` 返回 `null` 或 `undefined` 时是 `{}` |
+| `children`  | 无   | 有        | 有     | 内层页面或布局，由渲染器传入，不属于 `load`                                                                                       |
+
+`headers`、`req`、`session`、`res`、`app`、`container`、`clientIp`、`matchedRoute`
+留在 `load(ctx)` 上，不会复制到 props。在 `load`
+里读取，只把组件要渲染的内容放进 `data` 返回。
+
+`load` 可以返回
+`Response`。框架直接送出这个响应，不再继续渲染。`_app`、布局、页面都可以这样跳转。页面
+`load` 只有在返回值存在时才写入 `props.data`，例如一个对象。返回 `null` 或
+`undefined` 时，页面 props 上没有 `data`。
 
 ### 特殊文件说明
 
@@ -1375,6 +1418,8 @@ export default function Users(
 - 以 `_` 开头的文件是特殊文件，不会生成路由
 - `_app.tsx` 是必须的，用于定义应用的 HTML 结构
 - 其他特殊文件都是可选的，根据需要添加
+- 页面、`_layout`、`_app` 使用上面的[路由视图 props](#路由视图-props)。`_layout`
+  和 `_app` 另外有 `children`，也可以各自导出 `load`
 
 **文件路由命名约定**：
 
@@ -2149,8 +2194,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
 | `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                                    |
 | `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                                         |
-| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                                        |
-| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型                                |
+| `LoadContext`       | 页面、布局、`_app` 的 `load(ctx)`，以及页面 `transition(ctx)`                                               |
 | `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                                                       |
 | `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）                                            |
 | `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                                                 |
@@ -2317,24 +2361,29 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.17.0] - 2026-12-29
+### [3.18.0] - 2026-12-29
 
 ### 新增
 
-- **init 数据层**：每个应用都有 `models`。Web 和 API 还有 `services`。Web 还有
-  `stores`（`@dreamer/store@^2.0.0`）。Console 只有空的 `models/mod.ts`，没有
-  `services`。只有 Console 的项目不依赖 `@dreamer/plugins` 和 `@dreamer/store`。
-  多应用的 `common/` 有 `services`、`models`、`stores`。
-- **服务插件**：`services/plugin.ts` 注册服务。Web 和 API 在 `app.start()` 之前
-  调用 `app.registerPlugin(servicePlugin)`。
-- **页面示例**：`load(ctx)` 返回服务数据。组件把 `props.data` 写入 store，页面从
-  store 渲染。服务方法是 `read()`。
-- **`ConsoleContext.keepAlive()`**：`await ctx.keepAlive()` 会挂起，直到
-  `dweb-cli run --timeout` 取消 `ctx.signal`。见 [控制台上下文](#控制台上下文)。
+- **`_app` 的 `load`**：`_app.tsx` 可以像 `_layout.tsx` 一样导出 `load(ctx)`。
+  返回值在 `props.data`，不会展开到 props 上。返回 `Response` 时直接送出并停止
+  渲染。SSR、hybrid、CSR、SSG 的首次绘制和 `GET /__data` 都会调用。客户端切换
+  路由不会再次渲染文档壳。
+- **路由视图 props**：页面、每一层 `_layout` 和 `_app` 在 View、Preact、React
+  上共用 `params`、`query`、`cookies`、`path`、`pathname`、`search`、`url`、
+  `method`、`requestId`、`data`。`_layout` 和 `_app` 另外有 `children`。
+  `headers`、`req`、`session`、`res`、`app`、`container`、`body`、`clientIp`、
+  `matchedRoute` 留在 `load(ctx)`。路由匹配没有 query 时，GET `query` 从请求 URL
+  读取。`?b=` 的值保持 `""`。
+
+### 修复
+
+- **`GET /__data`**：加载 `_app` 时保留路由器方法的 `this`，客户端导航可以读到
+  `_app` 的数据。
 
 ### 变更
 
-- **cssnano**：`^10.2.0` 改为 `^10.3.0`。
+- **`deno.lock`**：删掉不再引用的 specifier。`deno.json` 里的版本范围没有改。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

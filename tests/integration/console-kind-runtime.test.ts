@@ -155,9 +155,12 @@ describe("integration: console kind — 手写 fixture（进程内）", () => {
       }
       app = null;
     }
-    if (originalCwd) chdir(originalCwd);
-    if (testDir && (await exists(testDir))) {
-      await remove(testDir, { recursive: true });
+    try {
+      if (originalCwd) chdir(originalCwd);
+    } finally {
+      if (testDir) {
+        await remove(testDir, { recursive: true }).catch(() => {});
+      }
     }
   });
 
@@ -295,12 +298,15 @@ describe("integration: console kind — init generate + dweb-cli run（子进程
   });
 
   afterAll(async () => {
-    if (originalCwd) chdir(originalCwd);
-    if (testDir && (await exists(testDir))) {
-      await remove(testDir, { recursive: true });
-    }
-    if (parentDir && (await exists(parentDir))) {
-      await remove(parentDir, { recursive: true });
+    try {
+      if (originalCwd) chdir(originalCwd);
+    } finally {
+      if (testDir) {
+        await remove(testDir, { recursive: true }).catch(() => {});
+      }
+      if (parentDir) {
+        await remove(parentDir, { recursive: true }).catch(() => {});
+      }
     }
   });
 
