@@ -71,6 +71,16 @@ export function getAppTsx(opts: InitOptions): string {
  */
 
 ${propsSnippet}
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  cookies?: Record<string, string>;
+  path?: string;
+  pathname?: string;
+  search?: string;
+  url?: string;
+  method?: string;
+  requestId?: string;
+  data?: Record<string, unknown>;
   title?: string;
   description?: string;
 }
@@ -132,7 +142,7 @@ export function getLayoutTsx(opts: InitOptions, _appName?: string): string {
   const hook = storeHook(opts.engine);
   const importAndProps = getLayoutPropsTypeSnippet(opts.engine).replace(
     /\n\}$/,
-    "\n  data?: LayoutData;\n}",
+    "\n  params?: Record<string, string>;\n  query?: Record<string, string>;\n  cookies?: Record<string, string>;\n  path?: string;\n  pathname?: string;\n  search?: string;\n  url?: string;\n  method?: string;\n  requestId?: string;\n  data?: LayoutData;\n}",
   ).replace(
     "\n\n",
     `\n${hook.importLine}
@@ -255,6 +265,15 @@ export function load(ctx: LoadContext): HomePageData {
 }
 
 interface HomeProps {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  cookies?: Record<string, string>;
+  path?: string;
+  pathname?: string;
+  search?: string;
+  url?: string;
+  method?: string;
+  requestId?: string;
   data?: HomePageData;
 }
 
@@ -307,6 +326,15 @@ export function load(ctx: LoadContext): AboutPageData {
 }
 
 interface AboutProps {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  cookies?: Record<string, string>;
+  path?: string;
+  pathname?: string;
+  search?: string;
+  url?: string;
+  method?: string;
+  requestId?: string;
   data?: AboutPageData;
 }
 
@@ -359,6 +387,15 @@ export function load(ctx: LoadContext): UserPageData {
 }
 
 interface UserProps {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  cookies?: Record<string, string>;
+  path?: string;
+  pathname?: string;
+  search?: string;
+  url?: string;
+  method?: string;
+  requestId?: string;
   data?: UserPageData;
 }
 

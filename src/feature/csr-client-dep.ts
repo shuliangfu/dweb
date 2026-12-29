@@ -1041,7 +1041,7 @@ function _dwebClsOnHistoryChange(): void {
   const hybridInitBlock = isViewEngine
     ? `${mergeLayoutDataSnippet}
       RENDER_STATE.lastLayouts = skipLayouts ? [] : _layouts;
-      setViewState({ page: PageComponent, routeComponent: componentPath, props: hydrationData.page || { params: hydrationData.params || {}, query: hydrationData.query || {} }, layouts: skipLayouts ? [] : _layouts, skipLayouts });
+      setViewState({ page: PageComponent, routeComponent: componentPath, props: hydrationData.page || { params: hydrationData.params || {}, query: hydrationData.query || {}, cookies: {}, path: hydrationData.pathname || "/", pathname: hydrationData.pathname || "/", search: "", url: hydrationData.pathname || "/", method: "GET", requestId: "" }, layouts: skipLayouts ? [] : _layouts, skipLayouts });
       _viewEnsureReactiveRoot(containerId);
       isHydratedRef.current = true;`
     : `${mergeLayoutDataSnippet}
@@ -1052,6 +1052,13 @@ function _dwebClsOnHistoryChange(): void {
         props: hydrationData.page || {
           params: hydrationData.params || {},
           query: hydrationData.query || {},
+          cookies: {},
+          path: hydrationData.pathname || "/",
+          pathname: hydrationData.pathname || "/",
+          search: "",
+          url: hydrationData.pathname || "/",
+          method: "GET",
+          requestId: "",
         },
         layouts: skipLayouts ? undefined : _layouts,
         skipLayouts,
@@ -1074,8 +1081,8 @@ function _dwebClsOnHistoryChange(): void {
       const _pathAndSearch = _pathname + _search;
       const _samePageHashOnly = (typeof (g as DwebGlobal).__DWEB_LAST_PATHNAME__ === "string" && (g as DwebGlobal).__DWEB_LAST_PATHNAME__ === _pathAndSearch);
       const _reservedOrInvalid = !_pathname || _pathname === "${DWEB_DATA_PATH}" || _pathname.indexOf("/_") === 0 || _pathname.indexOf("//") !== -1 || _samePageHashOnly;
-      type _NavProps = { params?: Record<string, string>; query?: Record<string, string>; layoutData?: unknown[]; data?: unknown; metadata?: Record<string, unknown>; metadataTagsHtml?: string; metadataTitleHtml?: string };
-      let _navProps: _NavProps = { params: match.params || {}, query: match.query || {} };
+      type _NavProps = { params?: Record<string, string>; query?: Record<string, string>; cookies?: Record<string, string>; path?: string; pathname?: string; search?: string; url?: string; method?: string; requestId?: string; layoutData?: unknown[]; data?: unknown; metadata?: Record<string, unknown>; metadataTagsHtml?: string; metadataTitleHtml?: string };
+      let _navProps: _NavProps = { params: match.params || {}, query: match.query || {}, cookies: {}, path: _pathname, pathname: _pathname, search: _search, url: (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_pathname + _search), method: "GET", requestId: "" };
       ${$tr("generatedClient.c089")}
       let _navDataPromise: Promise<_NavProps> | null = null;
       ${$tr("generatedClient.c043")}
@@ -1085,7 +1092,7 @@ function _dwebClsOnHistoryChange(): void {
         _navDataPromise = fetch(_dataUrl, { headers: { "${DWEB_DATA_PATH_HEADER}": _pathname } }).then(async (_dataRes): Promise<_NavProps> => {
           return (_dataRes && _dataRes.ok)
             ? (await _dataRes.json()) as _NavProps
-            : { params: match.params || {}, query: match.query || {} };
+            : { params: match.params || {}, query: match.query || {}, cookies: {}, path: _pathname, pathname: _pathname, search: _search, url: (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_pathname + _search), method: "GET", requestId: "" };
         });
       }
       const module = await loadPageModule(match.route.component) as Record<string, unknown>;
@@ -1095,7 +1102,7 @@ function _dwebClsOnHistoryChange(): void {
   const deferredNavFetchDataSnippet =
     `const _fullNavProps: _NavProps = _navDataPromise != null
             ? await _navDataPromise
-            : { params: match.params || {}, query: match.query || {} };`;
+            : { params: match.params || {}, query: match.query || {}, cookies: {}, path: _pathname, pathname: _pathname, search: _search, url: (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_pathname + _search), method: "GET", requestId: "" };`;
   /** 在已有 `_navProps` 时写入 document.head（由 applyRouteMetadataHeadSnippet 使用） */
   const applyRouteMetadataHeadSnippet =
     `const _routeMetaHtml = (_navProps && typeof _navProps.metadataTagsHtml === "string") ? _navProps.metadataTagsHtml : "";
@@ -1175,7 +1182,7 @@ function _dwebClsOnHistoryChange(): void {
           }
         }
       }`;
-  // 客户端导航：将 __data 返回的 layoutData 合并到 layouts，使点击链接切换页面时 layout 也能收到 data；页面只收 params/query/data
+  // 客户端导航：将 __data 返回的 layoutData 合并到 layouts。页面、layout 都收 params/query/cookies/data；layout 另有 children
   // 嵌套布局时按当前 match 加载 layoutListNav，避免回到首页等仍用初始路由的 layouts 导致侧栏残留
   const onRouteChangeMergeLayoutSnippet = useNestedLayouts
     ? `const layoutListNav = await loadLayouts(match);
@@ -1212,7 +1219,12 @@ function _dwebClsOnHistoryChange(): void {
           }))
           : layoutListNav;
       }
-      const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`
+      const _locPath = (typeof _win.location !== "undefined" && _win.location.pathname) ? (_win.location.pathname.replace(/\\/$/, "") || "/") : "/";
+      const _locSearch = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
+      const _locUrl = (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_locPath + _locSearch);
+      const _pageProps = _navProps
+        ? { params: _navProps.params || {}, query: _navProps.query || {}, cookies: _navProps.cookies || {}, path: _navProps.path || _locPath, pathname: _navProps.pathname || _locPath, search: _navProps.search != null ? _navProps.search : _locSearch, url: _navProps.url || _locUrl, method: _navProps.method || "GET", requestId: _navProps.requestId || "", data: _navProps.data }
+        : { params: match.params || {}, query: match.query || {}, cookies: {}, path: _locPath, pathname: _locPath, search: _locSearch, url: _locUrl, method: "GET", requestId: "" };`
     : `const _navLayoutData = (_navProps && Array.isArray(_navProps.layoutData)) ? _navProps.layoutData : [];
       let _layoutsNav: LayoutComponent[];
       if (_navLayoutData.length) {
@@ -1242,7 +1254,12 @@ function _dwebClsOnHistoryChange(): void {
           }))
           : layouts;
       }
-      const _pageProps = _navProps ? { params: _navProps.params || {}, query: _navProps.query || {}, data: _navProps.data } : { params: match.params || {}, query: match.query || {} };`;
+      const _locPath = (typeof _win.location !== "undefined" && _win.location.pathname) ? (_win.location.pathname.replace(/\\/$/, "") || "/") : "/";
+      const _locSearch = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
+      const _locUrl = (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_locPath + _locSearch);
+      const _pageProps = _navProps
+        ? { params: _navProps.params || {}, query: _navProps.query || {}, cookies: _navProps.cookies || {}, path: _navProps.path || _locPath, pathname: _navProps.pathname || _locPath, search: _navProps.search != null ? _navProps.search : _locSearch, url: _navProps.url || _locUrl, method: _navProps.method || "GET", requestId: _navProps.requestId || "", data: _navProps.data }
+        : { params: match.params || {}, query: match.query || {}, cookies: {}, path: _locPath, pathname: _locPath, search: _locSearch, url: _locUrl, method: "GET", requestId: "" };`;
   /**
    * View / React/Preact：由 _renderNavPage 调用；合并 layout、unmount、渲染正文。
    * 首帧可在无 __data 时先渲染 shell，__data 到达后同函数二次执行以 patch 数据与 head。
@@ -1292,12 +1309,12 @@ function _dwebClsOnHistoryChange(): void {
       ${$tr("generatedClient.c036")}
       const __dPathRaw = (typeof __d?.pathname === "string" && __d.pathname.length > 0) ? __d.pathname : (__d?.route ?? "");
       const __use = __d != null && ((pathname || "/").replace(/\\/$/, "") || "/") === (String(__dPathRaw).replace(/\\/$/, "") || "/");
-      type _CsrRcrDataProps = { params?: Record<string, string>; query?: Record<string, string>; layoutData?: unknown[]; data?: unknown };
+      type _CsrRcrDataProps = { params?: Record<string, string>; query?: Record<string, string>; cookies?: Record<string, string>; path?: string; pathname?: string; search?: string; url?: string; method?: string; requestId?: string; layoutData?: unknown[]; data?: unknown };
       let _layoutData: unknown[] = [];
       let _props: Record<string, unknown>;
       if (__use) {
         _layoutData = __d && Array.isArray(__d.layoutData) ? __d.layoutData : [];
-        _props = (() => { (g as DwebGlobal).__DATA__ = undefined; return __d?.page ?? { params: match.params, query: match.query }; })() as Record<string, unknown>;
+        _props = (() => { (g as DwebGlobal).__DATA__ = undefined; return __d?.page ?? { params: match.params, query: match.query, cookies: {}, path: pathname, pathname, search: "", url: pathname, method: "GET", requestId: "" }; })() as Record<string, unknown>;
       } else {
         const _search = (typeof _win.location !== "undefined" && _win.location?.search) ? _win.location.search : "";
         let _rcrNav: _CsrRcrDataProps = {};
@@ -1315,7 +1332,7 @@ function _dwebClsOnHistoryChange(): void {
           }
         }
         _layoutData = Array.isArray(_rcrNav.layoutData) ? _rcrNav.layoutData : [];
-        _props = { params: _rcrNav.params || (match.params || {}), query: _rcrNav.query || (match.query || {}), data: _rcrNav.data } as Record<string, unknown>;
+        _props = { params: _rcrNav.params || (match.params || {}), query: _rcrNav.query || (match.query || {}), cookies: _rcrNav.cookies || {}, path: _rcrNav.path || pathname, pathname: _rcrNav.pathname || pathname, search: _rcrNav.search != null ? _rcrNav.search : _search, url: _rcrNav.url || (pathname + _search), method: _rcrNav.method || "GET", requestId: _rcrNav.requestId || "", data: _rcrNav.data } as Record<string, unknown>;
       }
       const _layoutsCsr: LayoutComponent[] = skipLayouts ? [] : (_layoutData.length
         ? layoutList.map((l, i) => ({ component: l.component, props: (_layoutData[i] ?? l.props ?? {}) as Record<string, unknown> }))
@@ -1621,7 +1638,7 @@ export async function renderNotFound(containerId: string): Promise<void> {
       if (PageComponent && (typeof PageComponent === "function" || typeof PageComponent === "object")) {
         const skipLayouts = (mod as Record<string, unknown>).inheritLayout === false;
         const layouts = skipLayouts ? [] : await loadLayouts(null);
-        const pageProps = { params: {}, query: {} };
+        const pageProps = { params: {}, query: {}, cookies: {}, path: "/", pathname: "/", search: "", url: "/", method: "GET", requestId: "" };
         ${
     isViewEngine
       ? 'setViewState({ page: PageComponent as never, routeComponent: "_404", props: pageProps, layouts, skipLayouts });\n        _viewEnsureReactiveRoot(containerId);'
@@ -1667,7 +1684,7 @@ export async function renderError(containerId: string, error: unknown): Promise<
       if (PageComponent && (typeof PageComponent === "function" || typeof PageComponent === "object")) {
         const skipLayouts = (mod as Record<string, unknown>).inheritLayout === false;
         const layouts = skipLayouts ? [] : await loadLayouts(null);
-        const pageProps = { params: {}, query: {}, error: message, stack: error instanceof Error ? error.stack : undefined };
+        const pageProps = { params: {}, query: {}, cookies: {}, path: "/", pathname: "/", search: "", url: "/", method: "GET", requestId: "", error: message, stack: error instanceof Error ? error.stack : undefined };
         ${
     isViewEngine
       ? 'setViewState({ page: PageComponent as never, routeComponent: "_500", props: pageProps, layouts, skipLayouts });\n        _viewEnsureReactiveRoot(containerId);'
@@ -2102,8 +2119,8 @@ export async function setupHydrationRouterAndHmr(opts: {
         if (!PageComponent) { await renderNotFound(containerId); return; }
         const skipLayouts = modObj.inheritLayout === false;
         return ${loadLayoutsCallRender}.then(async (layoutList) => {
-          type _HmrNavProps = { params?: Record<string, string>; query?: Record<string, string>; layoutData?: unknown[]; data?: unknown };
-          let _hmrNavProps: _HmrNavProps = { params: match.params || {}, query: match.query || {} };
+          type _HmrNavProps = { params?: Record<string, string>; query?: Record<string, string>; cookies?: Record<string, string>; path?: string; pathname?: string; search?: string; url?: string; method?: string; requestId?: string; layoutData?: unknown[]; data?: unknown };
+          let _hmrNavProps: _HmrNavProps = { params: match.params || {}, query: match.query || {}, cookies: {}, path: "/", pathname: "/", search: "", url: "/", method: "GET", requestId: "" };
           try {
             const _hmrPathname = (typeof _win.location !== "undefined" && _win.location.pathname) ? _win.location.pathname : "/";
             const _hmrSearch = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
@@ -2123,9 +2140,12 @@ export async function setupHydrationRouterAndHmr(opts: {
           const _hmrLayouts: LayoutComponent[] = skipLayouts ? [] : (_hmrLayoutData.length
             ? layoutList.map((l, i) => ({ component: l.component, props: (_hmrLayoutData[i] ?? l.props ?? {}) as Record<string, unknown> }))
             : layoutList);
+          const _hmrPath = (typeof _win.location !== "undefined" && _win.location.pathname) ? _win.location.pathname : "/";
+          const _hmrQuery = (typeof _win.location !== "undefined" && _win.location.search) ? _win.location.search : "";
+          const _hmrHref = (typeof _win.location !== "undefined" && _win.location.href) ? _win.location.href : (_hmrPath + _hmrQuery);
           const _hmrPageProps = _hmrNavProps
-            ? { params: _hmrNavProps.params || (match.params || {}), query: _hmrNavProps.query || (match.query || {}), data: _hmrNavProps.data }
-            : { params: match.params || {}, query: match.query || {} };
+            ? { params: _hmrNavProps.params || (match.params || {}), query: _hmrNavProps.query || (match.query || {}), cookies: _hmrNavProps.cookies || {}, path: _hmrNavProps.path || _hmrPath, pathname: _hmrNavProps.pathname || _hmrPath, search: _hmrNavProps.search != null ? _hmrNavProps.search : _hmrQuery, url: _hmrNavProps.url || _hmrHref, method: _hmrNavProps.method || "GET", requestId: _hmrNavProps.requestId || "", data: _hmrNavProps.data }
+            : { params: match.params || {}, query: match.query || {}, cookies: {}, path: _hmrPath, pathname: _hmrPath, search: _hmrQuery, url: _hmrHref, method: "GET", requestId: "" };
           if (typeof _win.__DWEB_HMR_DEBUG__ !== "undefined" && _win.__DWEB_HMR_DEBUG__) {
             console.log(${
     JSON.stringify($tr("client.hmrRenderCsrBefore"))

@@ -49,7 +49,7 @@ export type PageTransitionConfig = PageTransitionName | PageTransitionOptions;
 
 /** Per-page `export const transition = async (ctx) => ...`. */
 export type PageTransitionFn = (
-  ctx: import("../types/context.ts").PageContext,
+  ctx: import("../types/context.ts").LoadContext,
 ) =>
   | PageTransitionConfig
   | void

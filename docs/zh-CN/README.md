@@ -2149,8 +2149,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
 | `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                                    |
 | `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                                         |
-| `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                                        |
-| `PageContext`       | 页面上下文，与 `LoadContext` 相同；页面导出（如 `transition`）统一用这个类型                                |
+| `LoadContext`       | 页面、布局、`_app` 的 `load(ctx)`，以及页面 `transition(ctx)`                                               |
 | `SsePush`           | SSE 推送接口（`send` / `comment` / `ping` / `close`）                                                       |
 | `SseOptions`        | `sse()` 可选参数（retry、pingInterval、signal、headers、status）                                            |
 | `SseContext`        | `sse()` 上下文（`ApiContext` 或 `Request`）                                                                 |

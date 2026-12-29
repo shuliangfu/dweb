@@ -573,13 +573,13 @@ render: {
 ```ts
 export const transition = "fade-shift";
 
-export const transition = async function (ctx: PageContext) {
+export const transition = async function (ctx: LoadContext) {
   return "push";
 };
 ```
 
 方法可以是同步或异步，返回效果名、配置对象，或不返回。不返回时按没有页面覆盖处理。`ctx`
-类型是 `PageContext`，与 `LoadContext` 相同。客户端切页时能用到当前页的
+类型是 `LoadContext`。客户端切页时能用到当前页的
 `url`、`pathname`、`path`、`search`、`params`、`query`、`cookies`、`req`。`app`、`container`、`session`、`res`
 属于服务端，浏览器里的这次调用没有这些字段。
 

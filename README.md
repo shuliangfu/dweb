@@ -2112,8 +2112,7 @@ manual reload.
 | `ConsoleContext`    | Console route context: args, options, arg/option/flag, keepAlive, and @dreamer/console prompts, output, tables, and progress |
 | `ConsoleMiddleware` | Global console middleware type                                                                                               |
 | `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                               |
-| `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                                     |
-| `PageContext`       | Page context, the same type as `LoadContext`; page exports such as `transition` use it                                       |
+| `LoadContext`       | Page, layout, and `_app` `load(ctx)`, and page `transition(ctx)`                                                             |
 | `SsePush`           | SSE push interface (`send` / `comment` / `ping` / `close`)                                                                   |
 | `SseOptions`        | Options for `sse()` (retry, pingInterval, signal, headers, status)                                                           |
 | `SseContext`        | Context for `sse()` (`ApiContext` or `Request`)                                                                              |

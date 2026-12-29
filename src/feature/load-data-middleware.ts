@@ -30,7 +30,11 @@ import {
 } from "../utils/constants.ts";
 import { getLogger } from "../utils/logger.ts";
 import { resolveRouterRoutesDirPath } from "../utils/path.ts";
-import { sanitizeRequestParams } from "../utils/sanitize.ts";
+import {
+  callModuleLoad,
+  resolvePageQuery,
+  routeViewProps,
+} from "./route-props.ts";
 import { createJsonErrorBody } from "../utils/security.ts";
 import { loadRouteModule } from "./load-route-module.ts";
 import { collectLayoutPathsForRoute } from "./nested-special.ts";
@@ -164,9 +168,14 @@ export function createLoadDataMiddleware(
     const queryFromUrl: Record<string, string> = {};
     if (ctx.url?.searchParams) {
       for (const [k, v] of ctx.url.searchParams) {
-        if (v) queryFromUrl[k] = v;
+        queryFromUrl[k] = v;
       }
     }
+    const requestQuery = resolvePageQuery({
+      matchQuery: queryFromUrl,
+      ctxQuery: ctx.query,
+      href: ctx.url?.href,
+    });
 
     try {
       const match = await router.match(pathname, { method: "GET" });
@@ -191,20 +200,44 @@ export function createLoadDataMiddleware(
       }
 
       const url = pathname +
-        (Object.keys(queryFromUrl).length
-          ? "?" + new URLSearchParams(queryFromUrl).toString()
+        (Object.keys(requestQuery).length
+          ? "?" + new URLSearchParams(requestQuery).toString()
           : "");
+      const requestParams = match.params ?? {};
       const loadContext = createLoadContext({
         app,
         container,
         req: requestFromHttpContext(ctx),
         url,
-        params: match.params ?? {},
-        query: queryFromUrl,
+        params: requestParams,
+        query: requestQuery,
         session: (ctx as { session?: SessionData }).session,
         res: createServerResponse(),
         matchedRoute: snapshotMatchedRoute(match.route),
       });
+
+      const getSpecialFile = (router as {
+        getSpecialFile?: (name: string) => string | undefined;
+      }).getSpecialFile;
+      const appPath = typeof getSpecialFile === "function"
+        ? getSpecialFile("_app")
+        : undefined;
+      let appData: unknown;
+      if (appPath) {
+        const absAppPath = toAbsoluteRoutePath(appPath);
+        const appModule = await loadRouteModule(absAppPath, {
+          ...loadOpts,
+          routesDirPath: isRemotePluginModuleSpecifier(absAppPath)
+            ? routesDirPath
+            : dirname(absAppPath),
+        });
+        const appLoaded = await callModuleLoad(appModule, loadContext);
+        if (appLoaded instanceof Response) {
+          ctx.response = appLoaded;
+          return;
+        }
+        if (appLoaded) appData = appLoaded.data;
+      }
 
       // 客户端导航时也返回 layoutData：对该路径的 layout 链执行 load，与首屏行为一致
       const layoutPaths = (
@@ -234,17 +267,12 @@ export function createLoadDataMiddleware(
           ? layoutModulesRaw.slice(inheritBreakIndex)
           : layoutModulesRaw;
         for (const mod of modulesToUse as Array<Record<string, unknown>>) {
-          if (!mod || typeof mod.load !== "function") {
-            layoutPropsList.push({});
-            continue;
-          }
-          const raw = await mod.load(loadContext);
-          if (raw instanceof Response) {
-            ctx.response = raw;
+          const loaded = await callModuleLoad(mod, loadContext);
+          if (loaded instanceof Response) {
+            ctx.response = loaded;
             return;
           }
-          const data = (raw as Record<string, unknown> | null) ?? {};
-          layoutPropsList.push({ data });
+          layoutPropsList.push(routeViewProps(loadContext, loaded?.data));
         }
       }
 
@@ -256,12 +284,12 @@ export function createLoadDataMiddleware(
           ? routesDirPath
           : dirname(absPagePath),
       });
-      const pageProps: Record<string, unknown> = {
-        params: sanitizeRequestParams(match.params),
-        query: sanitizeRequestParams(queryFromUrl),
-      };
+      const pageProps: Record<string, unknown> = routeViewProps(loadContext);
       if (layoutPropsList.length > 0) {
         pageProps.layoutData = layoutPropsList;
+      }
+      if (appData !== undefined) {
+        pageProps.appData = appData;
       }
 
       if (pageModule && typeof pageModule.load === "function") {

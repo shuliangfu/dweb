@@ -170,7 +170,8 @@ export function getJsxImportSource(engine: Engine): string {
 }
 
 /**
- * 返回 AppProps 的 import + interface 开头（不含闭合 }），调用方追加 title/description 后闭合
+ * 返回 AppProps 的 import + interface 开头（不含闭合 }）。
+ * 调用方追加 params、query、cookies、path、pathname、search、url、method、requestId、data、title、description 后闭合。
  */
 export function getAppPropsTypeSnippet(engine: Engine): string {
   const importType = engine === "preact"

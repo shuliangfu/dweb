@@ -91,6 +91,8 @@ describe("Load 数据接口中间件 (load-data-middleware.ts)", () => {
   let pagePath: string;
   let layoutPath: string;
   let errorPagePath: string;
+  let queryPagePath: string;
+  let appPath: string;
 
   beforeAll(async () => {
     testDir = await makeTempDir({ prefix: "dweb-load-data-" });
@@ -107,6 +109,8 @@ describe("Load 数据接口中间件 (load-data-middleware.ts)", () => {
     pagePath = join("src", "routes", "index.tsx");
     layoutPath = join("src", "routes", "_layout.tsx");
     errorPagePath = join("src", "routes", "error.tsx");
+    queryPagePath = join("src", "routes", "query.tsx");
+    appPath = join("src", "routes", "_app.tsx");
     await writeTextFile(
       join(cwd(), pagePath),
       `
@@ -129,6 +133,22 @@ export function load() {
       `
 export function load() {
   throw new Error("boom <script>");
+}
+`,
+    );
+    await writeTextFile(
+      join(cwd(), queryPagePath),
+      `
+export function load(ctx) {
+  return { a: ctx.query.a, b: ctx.query.b };
+}
+`,
+    );
+    await writeTextFile(
+      join(cwd(), appPath),
+      `
+export function load(ctx) {
+  return { mark: ctx.query.a ?? null, empty: ctx.query.b ?? null };
 }
 `,
     );
@@ -205,8 +225,25 @@ export function load() {
     const body = await readJson(req.ctx.response);
     expect(body.params).toEqual({ id: "1" });
     expect(body.query).toEqual({ filter: "on" });
+    expect(body.cookies).toEqual({});
+    expect(body.path).toBe("/");
+    expect(body.pathname).toBe("/");
+    expect(body.search).toBe("?filter=on");
+    expect(body.url).toBe("/?filter=on");
+    expect(body.method).toBe("GET");
+    expect(typeof body.requestId).toBe("string");
     expect(body.data).toEqual({ greeting: "hello", user: "alice" });
-    expect(body.layoutData).toEqual([{ data: { shell: "layout" } }]);
+    const layoutItem = (body.layoutData as Array<Record<string, unknown>>)[0];
+    expect(layoutItem.params).toEqual({ id: "1" });
+    expect(layoutItem.query).toEqual({ filter: "on" });
+    expect(layoutItem.cookies).toEqual({});
+    expect(layoutItem.path).toBe("/");
+    expect(layoutItem.pathname).toBe("/");
+    expect(layoutItem.search).toBe("?filter=on");
+    expect(layoutItem.url).toBe("/?filter=on");
+    expect(layoutItem.method).toBe("GET");
+    expect(typeof layoutItem.requestId).toBe("string");
+    expect(layoutItem.data).toEqual({ shell: "layout" });
     expect(String(body.metadataTitleHtml)).toContain("<title");
     expect(String(body.metadataTagsHtml)).toContain("description");
   });
@@ -258,6 +295,72 @@ export function load() {
     const body = await readJson(req.ctx.response);
     expect(body.query).toEqual({ filter: "on" });
     expect(body.data).toEqual({ greeting: "hello", user: "alice" });
+  });
+
+  it("保留空字符串 query，并把 _app.load 放进 appData", async () => {
+    const router = {
+      match: () => ({
+        isApi: false,
+        params: { id: "9" },
+        query: {},
+        route: { path: "/query", fullPath: queryPagePath },
+      }),
+      getLayoutPathsForPath: () => [],
+      getSpecialFile: (name: string) => (name === "_app" ? appPath : undefined),
+    } as unknown as Router;
+    const middleware = createMiddleware(router);
+    const req = mockContext(`${DWEB_DATA_PATH}?a=1&b=`, "GET", {
+      [DWEB_DATA_PATH_HEADER]: "/query",
+      Cookie: "secret=s3cret",
+    });
+
+    await middleware(req.ctx as HttpContext, req.next);
+
+    expect(req.ctx.response?.status).toBe(200);
+    const body = await readJson(req.ctx.response);
+    expect(body.params).toEqual({ id: "9" });
+    expect(body.query).toEqual({ a: "1", b: "" });
+    expect(body.cookies).toEqual({ secret: "s3cret" });
+    expect(body.pathname).toBe("/query");
+    expect(body.path).toBe("/query");
+    expect(body.search).toBe("?a=1&b=");
+    expect(body.url).toBe("/query?a=1&b=");
+    expect(body.method).toBe("GET");
+    expect(typeof body.requestId).toBe("string");
+    expect(body.data).toEqual({ a: "1", b: "" });
+    expect(body.appData).toEqual({ mark: "1", empty: "" });
+  });
+
+  it("_app.load 返回 Response 时短路", async () => {
+    const redirectApp = join("src", "routes", "_app-redirect.tsx");
+    await writeTextFile(
+      join(cwd(), redirectApp),
+      `
+export function load() {
+  return new Response(null, { status: 302, headers: { Location: "/login" } });
+}
+`,
+    );
+    const router = {
+      match: () => ({
+        isApi: false,
+        params: {},
+        query: {},
+        route: { path: "/query", fullPath: queryPagePath },
+      }),
+      getLayoutPathsForPath: () => [],
+      getSpecialFile: (name: string) =>
+        name === "_app" ? redirectApp : undefined,
+    } as unknown as Router;
+    const middleware = createMiddleware(router);
+    const req = mockContext(DWEB_DATA_PATH, "GET", {
+      [DWEB_DATA_PATH_HEADER]: "/query",
+    });
+
+    await middleware(req.ctx as HttpContext, req.next);
+
+    expect(req.ctx.response?.status).toBe(302);
+    expect(req.ctx.response?.headers.get("Location")).toBe("/login");
   });
 
   it("没有 x-dweb-pathname 时应返回 404", async () => {

@@ -8,6 +8,7 @@
  */
 
 import type { LifecycleHook, LifecycleStage } from "@dreamer/lifecycle";
+import { snapshotMatchedRoute } from "@dreamer/server";
 import type { Middleware, MiddlewareContext } from "@dreamer/middleware";
 import type { SocketContext } from "@dreamer/plugin";
 import { ServiceContainer } from "@dreamer/service";
@@ -59,6 +60,12 @@ import {
   resolveRouterRoutesDirPath,
 } from "../utils/path.ts";
 import { parseRoutePath } from "../utils/route.ts";
+import {
+  createLoadContext,
+  createServerResponse,
+  queryRecordFromSearch,
+} from "../types/context.ts";
+import { callModuleLoad, routeViewProps } from "../feature/route-props.ts";
 import { serializeJsonForInlineScript } from "../utils/security.ts";
 import { getDwebVersion } from "../utils/version.ts";
 import {
@@ -1353,16 +1360,24 @@ export class App extends EventEmitter implements IApp {
               component: unknown;
               props?: Record<string, unknown>;
             }> = [];
-            const appPath = router.getSpecialFile("_app");
-            if (appPath) {
-              const AppComponent = await loadModuleByPath(appPath);
-              if (AppComponent) layouts.push({ component: AppComponent });
-            }
-            const layoutPaths = await collectLayoutPathsForPathname(
-              router,
-              ssgRoutesDirPath,
-              routePath,
-            );
+            const { pathname, search } = parseRoutePath(routePath);
+            const match = await router.match(pathname);
+            const params = match?.params ?? {};
+            const query = queryRecordFromSearch(search);
+            const shellUrl = `http://127.0.0.1${
+              pathname.startsWith("/") ? pathname : `/${pathname}`
+            }${search}`;
+            const loadContext = createLoadContext({
+              app: this,
+              container: this.container,
+              url: shellUrl,
+              params,
+              query,
+              res: createServerResponse(),
+              matchedRoute: match?.route
+                ? snapshotMatchedRoute(match.route)
+                : undefined,
+            });
             const loadOpts = {
               logger: this.container.has("logger")
                 ? getLogger(this.container)
@@ -1370,6 +1385,32 @@ export class App extends EventEmitter implements IApp {
               engine: ssgEngine,
               routesDirPath: ssgRoutesDirPath,
             };
+            const pushShell = async (
+              mod: Record<string, unknown> | null,
+              component: unknown,
+            ) => {
+              if (!component) return;
+              const loaded = await callModuleLoad(mod, loadContext);
+              const data = loaded instanceof Response
+                ? undefined
+                : loaded?.data;
+              layouts.push({
+                component,
+                props: routeViewProps(loadContext, data),
+              });
+            };
+            const appPath = router.getSpecialFile("_app");
+            if (appPath) {
+              const appModule = await web.loadRouteModule(appPath, loadOpts);
+              const AppComponent = appModule?.default ?? appModule?.App ??
+                null;
+              await pushShell(appModule, AppComponent);
+            }
+            const layoutPaths = await collectLayoutPathsForPathname(
+              router,
+              ssgRoutesDirPath,
+              routePath,
+            );
             const layoutModules = await Promise.all(
               layoutPaths.map((p) => web.loadRouteModule(p, loadOpts)),
             );
@@ -1381,10 +1422,9 @@ export class App extends EventEmitter implements IApp {
               ? layoutModules.slice(inheritBreakIndex)
               : layoutModules;
             for (const mod of toUse) {
-              const LayoutComponent =
-                (mod as Record<string, unknown>)?.default ??
-                  (mod as Record<string, unknown>)?.Layout;
-              if (LayoutComponent) layouts.push({ component: LayoutComponent });
+              const record = mod as Record<string, unknown> | null;
+              const LayoutComponent = record?.default ?? record?.Layout;
+              await pushShell(record, LayoutComponent);
             }
             return layouts;
           };

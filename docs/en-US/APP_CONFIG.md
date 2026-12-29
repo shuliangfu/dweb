@@ -594,14 +594,14 @@ document reloads are not animated.**
 ```ts
 export const transition = "fade-shift";
 
-export const transition = async function (ctx: PageContext) {
+export const transition = async function (ctx: LoadContext) {
   return "push";
 };
 ```
 
 The function may be sync or async and may return an effect name, an options
 object, or nothing. No return value means the page does not override the shared
-setting. `ctx` is `PageContext`, the same type as `LoadContext`. On a client
+setting. `ctx` is `LoadContext`. On a client
 navigation it includes the current `url`, `pathname`, `path`, `search`,
 `params`, `query`, `cookies`, and `req`. `app`, `container`, `session`, and
 `res` are server fields and are not present for this browser call.
