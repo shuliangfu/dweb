@@ -489,9 +489,10 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 ```
 
 See also `examples/app-kinds/multi-web-api-console`. Its `ctx/args`, `ctx/ask`,
-`ctx/print`, `ctx/table`, `ctx/spinner`, and `ctx/color` commands call every
-method on `ConsoleContext`. `ctx/fields` prints the context and CLI shapes.
-`ctx/hooks` shows `before`, `after`, and a numeric exit code.
+`ctx/print`, `ctx/table`, `ctx/spinner`, and `ctx/color` commands call the
+prompt, output, table, progress, spinner, and color methods. `ctx/fields`
+prints the context and CLI shapes. `ctx/hooks` shows `before`, `after`, and a
+numeric exit code.
 
 `dweb-cli run` loads `console/main.ts` when it exports an `App`. Configure
 middleware and plugins there, and/or in `console/config` with the same top-level
@@ -535,10 +536,25 @@ same signatures. The console package's own command parser is not on `ctx`.
 | `inputArg`     | Return a non-empty positional value, otherwise `input()`                                           |
 | `inputOption`  | Return a non-empty string or finite number option, otherwise `input()`. A boolean flag is not text |
 | `confirmFlag`  | Return an existing `true` or `false` option, otherwise `confirm()`                                 |
+| `keepAlive()`  | Stay pending until `ctx.signal` aborts. An already aborted signal resolves at once                 |
 
 A validator that returns a message throws `Error` with that message. If
 `ctx.signal` is already aborted (`--timeout`), prompt methods throw `AbortError`
 before reading the keyboard.
+
+`dweb-cli run` exits when the action promise settles, then stops the app. Await
+`ctx.keepAlive()` after a server is listening so the action stays pending.
+`ctx.signal` aborts on `--timeout`. Ctrl+C is handled by the app signal
+handler, which stops and shuts down the process. A command that should stay up
+omits `--timeout`. On a file route this matches `@dreamer/console`
+`Command.keepAlive()`.
+
+```ts
+export async function serve(ctx: ConsoleContext): Promise<void> {
+  // start listening, then hold the process
+  await ctx.keepAlive();
+}
+```
 
 **Ask**
 
@@ -2093,7 +2109,7 @@ manual reload.
 | `Context`           | Route middleware context (HttpContext alias)                                                                      |
 | `Next`              | Middleware next type                                                                                              |
 | `SocketConfig`      | Real-time config (socketio \| websocket)                                                                          |
-| `ConsoleContext`    | Console route context: args, options, arg/option/flag, and @dreamer/console prompts, output, tables, and progress |
+| `ConsoleContext`    | Console route context: args, options, arg/option/flag, keepAlive, and @dreamer/console prompts, output, tables, and progress |
 | `ConsoleMiddleware` | Global console middleware type                                                                                    |
 | `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                    |
 | `LoadContext`       | Page/SSR data loader context (load(ctx))                                                                          |

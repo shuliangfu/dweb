@@ -29,7 +29,7 @@ export const meta = {
 };
 
 /**
- * 示例命令：打印问候
+ * 示例命令：打印一句问候。
  */
 export function world(_ctx: ConsoleContext): void {
   console.log(${JSON.stringify($tr("init.template.consoleHelloOutput"))});

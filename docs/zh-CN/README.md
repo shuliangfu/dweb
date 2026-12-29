@@ -478,9 +478,9 @@ export async function stop(ctx: ConsoleContext): Promise<void> {
 ```
 
 参见 `examples/app-kinds/multi-web-api-console`。其中 `ctx/args`、`ctx/ask`、
-`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color` 会调用 `ConsoleContext`
-上的每一个方法。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks` 演示
-`before`、`after` 和数字退出码。
+`ctx/print`、`ctx/table`、`ctx/spinner`、`ctx/color` 会调用询问、输出、表格、
+进度、旋转指示和颜色方法。`ctx/fields` 打印上下文和命令行形态。`ctx/hooks`
+演示 `before`、`after` 和数字退出码。
 
 `dweb-cli run` 会加载导出 `App` 的 `console/main.ts`。可在入口配置中间件和插件，
 也可在 `console/config` 里用与 HTTP 应用相同的顶层 `plugins`、`middlewares`
@@ -523,9 +523,22 @@ export default app;
 | `inputArg`     | 位置参数已有非空文本就返回，否则调用 `input()`                                   |
 | `inputOption`  | 选项已是非空字符串或有限数字就返回其文本，否则调用 `input()`。布尔旗标不当作文本 |
 | `confirmFlag`  | 选项已是 `true` 或 `false` 就返回，否则调用 `confirm()`                          |
+| `keepAlive()`  | 挂起，直到 `ctx.signal` 被取消。信号已经取消时立刻完成                           |
 
 校验函数返回错误文案时抛出带该文案的 `Error`。`ctx.signal` 已经取消 （例如
 `--timeout`）时，询问方法在读键盘之前抛出 `AbortError`。
+
+`dweb-cli run` 会在动作的 Promise 结束后退出，然后停止应用。服务器开始监听之后
+要 `await ctx.keepAlive()`，动作才会一直挂着。`ctx.signal` 在 `--timeout` 时取消。
+Ctrl+C 由应用的信号处理结束进程（停止并关闭）。需要一直运行的命令不要加
+`--timeout`。文件路由上，这与 `@dreamer/console` 的 `Command.keepAlive()` 作用相同。
+
+```ts
+export async function serve(ctx: ConsoleContext): Promise<void> {
+  // 开始监听之后挂起进程
+  await ctx.keepAlive();
+}
+```
 
 **询问**
 
@@ -2132,7 +2145,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `Context`           | 路由中间件上下文（HttpContext 别名）                                                             |
 | `Next`              | 中间件 next 函数类型                                                                             |
 | `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                            |
-| `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag，以及 @dreamer/console 的询问、输出、表格和进度 |
+| `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
 | `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                         |
 | `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                              |
 | `LoadContext`       | 页面/SSR 数据加载上下文（load(ctx)）                                                             |

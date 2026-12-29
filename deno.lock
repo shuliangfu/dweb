@@ -112,7 +112,8 @@
     "npm:brotli@1.3.3": "1.3.3",
     "npm:chart.js@4.6.2": "4.6.2",
     "npm:chart.js@4.6.3": "4.6.3",
-    "npm:cssnano@^10.2.0": "10.2.0_postcss@8.5.35",
+    "npm:cssnano@^10.2.0": "10.3.0_postcss@8.5.35",
+    "npm:cssnano@^10.3.0": "10.3.0_postcss@8.5.35",
     "npm:cssnano@^7.1.7": "7.1.9_postcss@8.5.35",
     "npm:cssnano@^7.1.9": "7.1.9_postcss@8.5.35",
     "npm:esbuild@0.28.2": "0.28.2",
@@ -165,7 +166,8 @@
         "jsr:@dreamer/i18n@^1.1.2",
         "jsr:@dreamer/runtime-adapter@^1.2.2",
         "jsr:@dreamer/service@^1.1.0",
-        "npm:memcache-client"
+        "npm:memcache-client",
+        "npm:redis@5.10.0"
       ]
     },
     "@dreamer/config@1.1.1": {
@@ -305,6 +307,7 @@
         "jsr:@dreamer/service@^1.1.0",
         "npm:amqplib",
         "npm:memcache-client",
+        "npm:mongodb",
         "npm:redis@5.10.0"
       ]
     },
@@ -360,6 +363,7 @@
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/runtime-adapter@^1.2.3",
         "jsr:@dreamer/service@^1.1.0",
+        "npm:mongodb",
         "npm:redis@^5.12.4"
       ]
     },
@@ -370,6 +374,7 @@
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/logger@^1.1.1",
         "jsr:@dreamer/runtime-adapter@^1.2.3",
+        "npm:mongodb",
         "npm:redis@5.10.0"
       ]
     },
@@ -461,7 +466,9 @@
         "jsr:@dreamer/crypto",
         "jsr:@dreamer/i18n@^1.1.2",
         "jsr:@dreamer/logger@^1.1.0",
-        "jsr:@dreamer/runtime-adapter@^1.2.2"
+        "jsr:@dreamer/runtime-adapter@^1.2.2",
+        "npm:mongodb",
+        "npm:redis@5.10.0"
       ]
     }
   },
@@ -1589,15 +1596,15 @@
         "postcss"
       ]
     },
-    "cssnano@10.2.0_postcss@8.5.35": {
-      "integrity": "sha512-iQ8qnfSw30+Yc1hVCgLHw90YFozZD9AQ4DsoIBhcPP94senvwNeBaBv2XcXytnlymE3h3ndUDP+jSI5r1VSVTw==",
+    "cssnano@10.3.0_postcss@8.5.35": {
+      "integrity": "sha512-6lLyKg6+Vd4+plJqEXzRWbmBcxGBrJa9TvmvZRM7Y/pMOsTRYZYCzmSVM1CpyJhVf7VMHRVTk0E0wDT6VweMTQ==",
       "dependencies": [
         "@colordx/core@7.6.1",
         "@csstools/css-tokenizer",
         "browserslist",
         "caniuse-lite",
         "postcss",
-        "postcss-calc@11.3.0_postcss@8.5.35"
+        "postcss-calc@11.3.3_postcss@8.5.35"
       ]
     },
     "cssnano@7.1.9_postcss@8.5.35": {
@@ -2057,8 +2064,8 @@
         "postcss-value-parser"
       ]
     },
-    "postcss-calc@11.3.0_postcss@8.5.35": {
-      "integrity": "sha512-DjOpy9au57PK8MXPrjDbGIVjO6VN4CGy4ADzPGi1vEJ0XOpJ/MxoCB5FRgQ3Hnv58oobpBZtERS/qwQVT3WPWQ==",
+    "postcss-calc@11.3.3_postcss@8.5.35": {
+      "integrity": "sha512-gypWXJcEMHdRh1lD/Q9MCFjrVmP/FNaj6wS/ItiopD0l0w45+Pj4R0q9rcoobWAy9jzY9hI3AOnW9SWVFz2V3g==",
       "dependencies": [
         "@csstools/css-tokenizer",
         "postcss"
@@ -2568,7 +2575,7 @@
       "jsr:@dreamer/view@^3.2.0",
       "jsr:@dreamer/websocket@^1.1.0",
       "npm:autoprefixer@^10.7.1",
-      "npm:cssnano@^10.2.0",
+      "npm:cssnano@^10.3.0",
       "npm:playwright@1.66.0",
       "npm:postcss@^8.5.35",
       "npm:preact-render-to-string@6.8.4",
@@ -2606,7 +2613,7 @@
         "npm:@tailwindcss/postcss@4.3.5",
         "npm:autoprefixer@^10.7.1",
         "npm:chart.js@4.6.3",
-        "npm:cssnano@^10.2.0",
+        "npm:cssnano@^10.3.0",
         "npm:lightningcss@1.33.0",
         "npm:playwright@1.66.0",
         "npm:postcss@^8.5.35",

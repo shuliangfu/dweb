@@ -184,11 +184,43 @@ describe("createConsoleContext (console-context.ts)", () => {
       "showCursor",
       "moveCursor",
       "clearLine",
+      "keepAlive",
     ] as const;
     for (const name of fns) {
       expect(typeof ctx[name]).toBe("function");
     }
     expect(ctx.colors.reset).toBe("\x1b[0m");
     expect(ctx.stripAnsiCodes("\x1b[32mHi\x1b[0m")).toBe("Hi");
+  });
+
+  it("keepAlive 在 signal 取消前不结束，取消后结束", async () => {
+    const { app } = makeApp();
+    const ac = new AbortController();
+    const ctx = createConsoleContext({
+      app,
+      routeName: "serve",
+      signal: ac.signal,
+    });
+    let settled = false;
+    const pending = ctx.keepAlive().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    ac.abort();
+    await pending;
+    expect(settled).toBe(true);
+  });
+
+  it("signal 已取消时 keepAlive 立即结束", async () => {
+    const { app } = makeApp();
+    const ac = new AbortController();
+    ac.abort();
+    const ctx = createConsoleContext({
+      app,
+      routeName: "serve",
+      signal: ac.signal,
+    });
+    await ctx.keepAlive();
   });
 });

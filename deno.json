@@ -74,7 +74,7 @@
     "scheduler": "npm:scheduler@^0.28.0",
     "postcss": "npm:postcss@^8.5.35",
     "autoprefixer": "npm:autoprefixer@^10.7.1",
-    "cssnano": "npm:cssnano@^10.2.0"
+    "cssnano": "npm:cssnano@^10.3.0"
   },
   "tasks": {
     "setup": "deno run -A src/setup.ts",

@@ -67,7 +67,7 @@
     "@dreamer/websocket": "npm:@jsr/dreamer__websocket@^1.1.0",
     "autoprefixer": "^10.7.1",
     "chart.js": "npm:chart.js@4.6.3",
-    "cssnano": "^10.2.0",
+    "cssnano": "^10.3.0",
     "lightningcss": "1.33.0",
     "postcss": "^8.5.35",
     "preact": "^11.3.0",

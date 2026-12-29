@@ -15,7 +15,7 @@ import {
   TAILWIND_VERSION,
   UNOCSS_CORE_VERSION,
 } from "../constants.ts";
-import { getAppKind, hasWebApp, resolveApps } from "../helpers.ts";
+import { getAppKind, hasHttpApp, hasWebApp, resolveApps } from "../helpers.ts";
 import type { InitOptions, JsrVersions } from "../types.ts";
 
 /**
@@ -36,9 +36,9 @@ function toNpmName(projectName: string): string {
  */
 function getDependenciesBlock(opts: InitOptions, jsr: JsrVersions): string {
   const needUiEngine = hasWebApp(opts);
+  const needPlugins = hasHttpApp(opts);
   const useUno = needUiEngine && opts.style === "unocss";
   const useTailwind = needUiEngine && opts.style === "tailwind";
-  const hasStyleAssets = useUno || useTailwind;
 
   const dreamerDeps = [
     `    "@dreamer/dweb": "npm:@jsr/dreamer__dweb@^${jsr.dweb}"`,
@@ -46,7 +46,10 @@ function getDependenciesBlock(opts: InitOptions, jsr: JsrVersions): string {
     `    "@dreamer/router": "npm:@jsr/dreamer__router@^${jsr.router}"`,
     `    "@dreamer/test": "npm:@jsr/dreamer__test@^${DREAMER_TEST_VERSION}"`,
     `    "@dreamer/storage": "npm:@jsr/dreamer__storage@^${jsr.storage}"`,
-    ...(hasStyleAssets
+    ...(needUiEngine
+      ? [`    "@dreamer/store": "npm:@jsr/dreamer__store@^${jsr.store}"`]
+      : []),
+    ...(needPlugins
       ? [`    "@dreamer/plugins": "npm:@jsr/dreamer__plugins@^${jsr.plugins}"`]
       : []),
     ...(needUiEngine && opts.engine === "view"

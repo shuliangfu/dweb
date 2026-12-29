@@ -25,7 +25,11 @@ import {
   FALLBACK_DWEB_VERSION,
   loadDwebDenoJson,
 } from "../../utils/version.ts";
-import { DEFAULT_PORT_BASE, FALLBACK_VIEW_VERSION } from "./constants.ts";
+import {
+  DEFAULT_PORT_BASE,
+  FALLBACK_STORE_VERSION,
+  FALLBACK_VIEW_VERSION,
+} from "./constants.ts";
 import { getAppKind, optsForKind, resolveApps } from "./helpers.ts";
 import type {
   AppKind,
@@ -58,6 +62,11 @@ import {
   listWebInAppApiRouteFiles,
 } from "./templates/api-routes.ts";
 import { listConsoleRouteFiles } from "./templates/console-routes.ts";
+import {
+  listApiDataLayerFiles,
+  listConsoleDataLayerFiles,
+  listWebDataLayerFiles,
+} from "./templates/data-layer.ts";
 import { getDockerComposeYml, getDockerfile } from "./templates/docker.ts";
 import { getReadmeMd } from "./templates/readme.ts";
 import {
@@ -106,6 +115,7 @@ async function generateWebAppFiles(
   await ensureDir(join(appBase, "routes"));
   await ensureDir(join(appBase, "components"));
   await ensureDir(join(appBase, "assets"));
+  await writeRouteFiles(appBase, listWebDataLayerFiles(webOpts, appName));
 
   await writeTextFile(
     join(appBase, "main.ts"),
@@ -176,6 +186,7 @@ async function generateApiAppFiles(
   const apiOpts = optsForKind(opts, "api");
   await ensureDir(join(appBase, "config"));
   await ensureDir(join(appBase, "routes"));
+  await writeRouteFiles(appBase, listApiDataLayerFiles());
 
   await writeTextFile(
     join(appBase, "main.ts"),
@@ -209,6 +220,7 @@ async function generateConsoleAppFiles(
   const consoleOpts = optsForKind(opts, "console");
   await ensureDir(join(appBase, "config"));
   await ensureDir(join(appBase, "routes"));
+  await writeRouteFiles(appBase, listConsoleDataLayerFiles());
 
   await writeTextFile(
     join(appBase, "main.ts"),
@@ -297,6 +309,7 @@ export async function generate(opts: InitOptions): Promise<void> {
       plugins: "1.2.0",
       storage: "1.1.0",
       view: FALLBACK_VIEW_VERSION,
+      store: FALLBACK_STORE_VERSION,
     };
   }
 
@@ -307,8 +320,9 @@ export async function generate(opts: InitOptions): Promise<void> {
     const commonBase = join(targetDir, prefix, "common");
     await ensureDir(join(commonBase, "config"));
     await ensureDir(join(commonBase, "components"));
-    await ensureDir(join(commonBase, "model"));
-    await ensureDir(join(commonBase, "service"));
+    await ensureDir(join(commonBase, "models"));
+    await ensureDir(join(commonBase, "services"));
+    await ensureDir(join(commonBase, "stores"));
     await ensureDir(join(commonBase, "hook"));
     await ensureDir(join(commonBase, "utils"));
     await writeTextFile(
@@ -324,12 +338,16 @@ export async function generate(opts: InitOptions): Promise<void> {
       getConfigMainProdTs(),
     );
     await writeTextFile(
-      join(commonBase, "model", "mod.ts"),
-      getCommonSubdirModTs("model"),
+      join(commonBase, "models", "mod.ts"),
+      getCommonSubdirModTs("models"),
     );
     await writeTextFile(
-      join(commonBase, "service", "mod.ts"),
-      getCommonSubdirModTs("service"),
+      join(commonBase, "services", "mod.ts"),
+      getCommonSubdirModTs("services"),
+    );
+    await writeTextFile(
+      join(commonBase, "stores", "mod.ts"),
+      getCommonSubdirModTs("stores"),
     );
     await writeTextFile(
       join(commonBase, "hook", "mod.ts"),

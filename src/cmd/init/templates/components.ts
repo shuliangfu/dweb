@@ -1,14 +1,15 @@
 /**
  * init 生成的路由组件模板：_app、_layout、index、about、user/[id]
- * 示例项目前端不使用 i18n，全部使用英文文案字面量。
+ *
+ * 页面文案在 services 里。load 从容器取出，组件写入 store，JSX 只读 store。
+ * 文案在生成时按当前语言写死，运行时不再走 i18n。
  */
 
 import {
   getAppPropsTypeSnippet,
-  getEngineDisplayName,
   getLayoutPropsTypeSnippet,
 } from "../helpers.ts";
-import type { InitOptions } from "../types.ts";
+import type { Engine, InitOptions } from "../types.ts";
 import { $tr } from "../../../utils/i18n.ts";
 
 /**
@@ -97,8 +98,26 @@ export default function App({
 `;
 }
 
-export function getLayoutTsx(opts: InitOptions, appName?: string): string {
-  const appDisplayName = appName ?? opts.projectName;
+function storeHook(engine: Engine): { importLine: string; bind: string } {
+  if (engine === "view") {
+    return {
+      importLine: 'import { useStoreSignal } from "@dreamer/store/view";',
+      bind: "const state = useStoreSignal",
+    };
+  }
+  if (engine === "preact") {
+    return {
+      importLine: 'import { useStore } from "@dreamer/store/preact";',
+      bind: "const state = useStore",
+    };
+  }
+  return {
+    importLine: 'import { useStore } from "@dreamer/store/react";',
+    bind: "const state = useStore",
+  };
+}
+
+export function getLayoutTsx(opts: InitOptions, _appName?: string): string {
   const accentClass = opts.style === "tailwind"
     ? "text-primary-600 hover:text-primary-700"
     : "text-indigo-600 hover:text-indigo-700";
@@ -110,17 +129,38 @@ export function getLayoutTsx(opts: InitOptions, appName?: string): string {
     : opts.style === "tailwind"
     ? $tr("init.template.styleTailwind")
     : $tr("init.template.styleGeneric");
-  const importAndProps = getLayoutPropsTypeSnippet(opts.engine);
+  const hook = storeHook(opts.engine);
+  const importAndProps = getLayoutPropsTypeSnippet(opts.engine).replace(
+    /\n\}$/,
+    "\n  data?: LayoutData;\n}",
+  ).replace(
+    "\n\n",
+    `\n${hook.importLine}
+import type { LoadContext } from "@dreamer/dweb";
+import type { LayoutData } from "../models/layout.ts";
+import type { LayoutService } from "../services/layout.ts";
+import { applyLayoutData, layoutStore } from "../stores/layout.ts";
+
+`,
+  );
   /** View 引擎 JSX 推荐使用 class，与 index/Button 模板一致 */
   const attr = opts.engine === "view" ? "class" : "className";
 
   return `/**
  * ${$tr("init.template.layoutComment", { style: styleComment })}
+ * load(ctx) runs on the server and returns layout data.
+ * The framework gives that return value to the client as props.data.
+ * Write data into the store, then render only from the store.
  */
 
 ${importAndProps}
+export function load(ctx: LoadContext): LayoutData {
+  return ctx.container.get<LayoutService>("layout").read();
+}
 
-export default function Layout({ children }: LayoutProps) {
+export default function Layout({ children, data }: LayoutProps) {
+  applyLayoutData(data);
+  ${hook.bind}(layoutStore);
   return (
     <div ${attr}="min-h-screen flex flex-col">
       <header ${attr}="bg-white shadow-sm sticky top-0 z-50">
@@ -130,25 +170,16 @@ export default function Layout({ children }: LayoutProps) {
               href="/"
               ${attr}="text-xl font-bold ${accentClass}"
             >
-              ${appDisplayName}
+              {state.appName}
             </a>
             <ul ${attr}="flex items-center gap-6 list-none m-0 p-0">
-              <li>
-                <a
-                  href="/"
-                  ${attr}="${linkClass}"
-                >
-                  ${$tr("init.template.navHome")}
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/about"
-                  ${attr}="${linkClass}"
-                >
-                  ${$tr("init.template.navAbout")}
-                </a>
-              </li>
+              {state.nav.map((item) => (
+                <li key={item.href}>
+                  <a href={item.href} ${attr}="${linkClass}">
+                    {item.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </nav>
         </div>
@@ -162,9 +193,7 @@ export default function Layout({ children }: LayoutProps) {
 
       <footer ${attr}="bg-gray-800 text-white py-8">
         <div ${attr}="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p ${attr}="text-gray-400">
-            ${$tr("init.template.footerBuilt")}
-          </p>
+          <p ${attr}="text-gray-400">{state.footer}</p>
         </div>
       </footer>
     </div>
@@ -174,136 +203,80 @@ export default function Layout({ children }: LayoutProps) {
 }
 
 export function getIndexTsx(opts: InitOptions): string {
-  const engineName = getEngineDisplayName(opts.engine);
-  const heroGradient = opts.style === "tailwind"
-    ? "bg-linear-to-br from-[#667eea] to-[#764ba2]"
-    : "bg-linear-to-br from-[#667eea] to-[#764ba2]";
-  /** 特性标题渐变：Tailwind v4 使用 bg-linear-to-r */
+  const heroGradient = "bg-linear-to-br from-[#667eea] to-[#764ba2]";
   const featuresHeadingGradient = "bg-linear-to-r from-[#667eea] to-[#764ba2]";
   const isView = opts.engine === "view";
   const attr = isView ? "class" : "className";
   const isMulti = opts.appMode === "multi" && (opts.appNames?.length ?? 0) > 0;
   const buttonImport = isMulti
-    ? 'import { Button } from "@common/components/Button.tsx";\n\n'
-    : 'import { Button } from "../components/Button.tsx";\n\n';
-  const counterImport = isView
-    ? 'import { createSignal } from "@dreamer/view";\n\n'
-    : opts.engine === "preact"
-    ? 'import { useState } from "preact/hooks";\n\n'
-    : 'import { useState } from "react";\n\n';
-  /**
-   * View：init 模板用 `createSignal(0)` + `count.value`，与文档入门一致；需要时也可 `const [n, setN] = createSignal(0)`。
-   */
-  const counterState = isView
-    ? `
-  const count = createSignal(0);
-`
-    : "  const [count, setCount] = useState(0);\n";
-  const counterSection = isView
-    ? `      <section ${attr}="mb-10 rounded-xl border border-gray-200 bg-white p-6 shadow-md">
-        <h2 ${attr}="mb-4 text-center text-[#667eea]">${
-      $tr("init.template.counterExample")
-    }</h2>
-        <p ${attr}="mb-4 text-center text-sm text-gray-500">${
-      $tr("init.template.counterViewDesc")
-    }</p>
-        {() => (
-          <div ${attr}="flex flex-col items-center justify-center gap-4">
-            <span ${attr}="text-2xl font-semibold">count: ${"{"}count${"}"}</span>
-            <div ${attr}="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                variant="primary"
-                onClick={() => {
-                  count.value = count.value + 1;
-                }}
-              >
-                ${$tr("init.template.counterIncrement")}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  count.value = count.value - 1;
-                }}
-              >
-                ${$tr("init.template.counterDecrement")}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  count.value = 0;
-                }}
-              >
-                ${$tr("init.template.counterReset")}
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>`
-    : `      <section ${attr}="mb-10 rounded-xl border border-gray-200 bg-white p-6 shadow-md">
-        <h2 ${attr}="mb-4 text-center text-[#667eea]">${
-      $tr("init.template.counterExample")
-    }</h2>
-        <p ${attr}="mb-4 text-center text-sm text-gray-500">${
-      $tr("init.template.counterSummary")
-    }</p>
+    ? 'import { Button } from "@common/components/Button.tsx";'
+    : 'import { Button } from "../components/Button.tsx";';
+  const hook = storeHook(opts.engine);
+  const counterBody =
+    `      <section ${attr}="mb-10 rounded-xl border border-gray-200 bg-white p-6 shadow-md">
+        <h2 ${attr}="mb-4 text-center text-[#667eea]">{state.counterHeading}</h2>
+        <p ${attr}="mb-4 text-center text-sm text-gray-500">{state.counterDescription}</p>
         <div ${attr}="flex flex-col items-center justify-center gap-4">
-          <span ${attr}="text-2xl font-semibold">count: ${"{"}count${"}"}</span>
+          <span ${attr}="text-2xl font-semibold">count: {state.count}</span>
           <div ${attr}="flex flex-wrap items-center justify-center gap-2">
-            <Button variant="primary" onClick={() => setCount((c) => c + 1)}>
-              ${$tr("init.template.counterIncrement")}
+            <Button variant="primary" onClick={() => state.increment()}>
+              {state.incrementLabel}
             </Button>
-            <Button variant="secondary" onClick={() => setCount((c) => c - 1)}>
-              ${$tr("init.template.counterDecrement")}
+            <Button variant="secondary" onClick={() => state.decrement()}>
+              {state.decrementLabel}
             </Button>
-            <Button variant="ghost" onClick={() => setCount(0)}>
-              ${$tr("init.template.counterReset")}
+            <Button variant="ghost" onClick={() => state.reset()}>
+              {state.resetLabel}
             </Button>
           </div>
         </div>
       </section>`;
+  const counterSection = isView
+    ? `      {() => (
+${counterBody}
+      )}`
+    : counterBody;
 
   return `/**
  * ${$tr("init.comments.homePage")}
  * ${$tr("init.comments.homeRoute")}
+ * load(ctx) runs on the server. The client receives the result as props.data and writes the store.
  */
 
-${buttonImport}${counterImport}export default function Home() {
-${counterState}  return (
+import type { LoadContext } from "@dreamer/dweb";
+${hook.importLine}
+${buttonImport}
+import type { HomePageData } from "../models/home.ts";
+import type { HomeService } from "../services/home.ts";
+import { applyHomePage, homeStore } from "../stores/home.ts";
+
+export function load(ctx: LoadContext): HomePageData {
+  return ctx.container.get<HomeService>("home").read();
+}
+
+interface HomeProps {
+  data?: HomePageData;
+}
+
+export default function Home({ data }: HomeProps) {
+  applyHomePage(data);
+  ${hook.bind}(homeStore);
+  return (
     <div ${attr}="py-5">
       <section ${attr}="mb-10 rounded-xl ${heroGradient} px-5 py-15 text-center text-white">
-        <h1 ${attr}="mb-4 text-4xl">${$tr("init.template.indexWelcome")}</h1>
-        <p ${attr}="text-xl text-white/90">
-          ${$tr("init.template.indexDesc", { engine: engineName })}
-        </p>
+        <h1 ${attr}="mb-4 text-4xl">{state.title}</h1>
+        <p ${attr}="text-xl text-white/90">{state.description}</p>
       </section>
 
       <section ${attr}="mb-10">
-        <h2 ${attr}="mb-8 text-center text-2xl font-bold tracking-wide bg-clip-text text-transparent ${featuresHeadingGradient}">${
-    $tr("init.template.indexFeatures")
-  }</h2>
+        <h2 ${attr}="mb-8 text-center text-2xl font-bold tracking-wide bg-clip-text text-transparent ${featuresHeadingGradient}">{state.featuresHeading}</h2>
         <div ${attr}="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div ${attr}="rounded-lg bg-white p-6 shadow-md">
-            <h3 ${attr}="mb-2.5 text-[#667eea]">${
-    $tr("init.template.featureFileRouting")
-  }</h3>
-            <p>${$tr("init.template.featureFileRoutingDesc")}</p>
-          </div>
-          <div ${attr}="rounded-lg bg-white p-6 shadow-md">
-            <h3 ${attr}="mb-2.5 text-[#667eea]">${
-    $tr("init.template.featureSsr")
-  }</h3>
-            <p>${$tr("init.template.featureSsrDesc")}</p>
-          </div>
-          <div ${attr}="rounded-lg bg-white p-6 shadow-md">
-            <h3 ${attr}="mb-2.5 text-[#667eea]">${
-    $tr("init.template.featureTypescript")
-  }</h3>
-            <p>${$tr("init.template.featureTypescriptDesc")}</p>
-          </div>
-          <div ${attr}="rounded-lg bg-white p-6 shadow-md">
-            <h3 ${attr}="mb-2.5 text-[#667eea]">${engineName}</h3>
-            <p>${$tr("init.template.featureEngine")}</p>
-          </div>
+          {state.features.map((feature) => (
+            <div key={feature.title} ${attr}="rounded-lg bg-white p-6 shadow-md">
+              <h3 ${attr}="mb-2.5 text-[#667eea]">{feature.title}</h3>
+              <p>{feature.description}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -315,42 +288,45 @@ ${counterSection}
 }
 
 export function getAboutTsx(opts: InitOptions): string {
-  const engineName = getEngineDisplayName(opts.engine);
-  /** View 使用 class；dangerouslySetInnerHTML 与 React 一致，由编译器处理 */
   const attr = opts.engine === "view" ? "class" : "className";
+  const hook = storeHook(opts.engine);
   return `/**
  * ${$tr("init.comments.aboutPage")}
  * ${$tr("init.comments.aboutRoute")}
+ * load(ctx) runs on the server. The client receives the result as props.data and writes the store.
  */
 
-export default function About() {
+import type { LoadContext } from "@dreamer/dweb";
+${hook.importLine}
+import type { AboutPageData } from "../models/about.ts";
+import type { AboutService } from "../services/about.ts";
+import { aboutStore, applyAboutPage } from "../stores/about.ts";
+
+export function load(ctx: LoadContext): AboutPageData {
+  return ctx.container.get<AboutService>("about").read();
+}
+
+interface AboutProps {
+  data?: AboutPageData;
+}
+
+export default function About({ data }: AboutProps) {
+  applyAboutPage(data);
+  ${hook.bind}(aboutStore);
   return (
     <div ${attr}="py-5">
-      <h1 ${attr}="mb-8 text-3xl font-bold">${
-    $tr("init.template.aboutTitle")
-  }</h1>
+      <h1 ${attr}="mb-8 text-3xl font-bold">{state.title}</h1>
 
       <section ${attr}="rounded-lg bg-white p-8 shadow-md">
-        <p ${attr}="mb-6" dangerouslySetInnerHTML={{ __html: "${
-    $tr("init.template.aboutDesc", { engine: engineName })
-  }" }} />
+        <p ${attr}="mb-6">{state.description}</p>
 
-        <h2 ${attr}="mb-4 mt-6 text-xl font-semibold text-indigo-600">${
-    $tr("init.template.aboutTechStack")
-  }</h2>
+        <h2 ${attr}="mb-4 mt-6 text-xl font-semibold text-indigo-600">{state.techHeading}</h2>
         <ul ${attr}="ml-5 list-disc space-y-2">
-          <li>
-            <strong>@dreamer/dweb</strong> - ${$tr("init.template.techDweb")}
-          </li>
-          <li>
-            <strong>${engineName}</strong> - ${$tr("init.template.techEngine")}
-          </li>
-          <li>
-            <strong>Deno</strong> - ${$tr("init.template.techDeno")}
-          </li>
-          <li>
-            <strong>TypeScript</strong> - ${$tr("init.template.techTypescript")}
-          </li>
+          {state.stack.map((item) => (
+            <li key={item.name}>
+              <strong>{item.name}</strong> - {item.description}
+            </li>
+          ))}
         </ul>
       </section>
     </div>
@@ -361,98 +337,78 @@ export default function About() {
 
 export function getUserByIdTsx(opts: InitOptions): string {
   const avatarGradient = "bg-linear-to-br from-indigo-500 to-purple-600";
-  /** View 引擎与首页、布局一致使用 class */
   const attr = opts.engine === "view" ? "class" : "className";
+  const hook = storeHook(opts.engine);
+  const linkClass =
+    "rounded-md bg-gray-100 px-5 py-2.5 text-gray-800 no-underline transition-colors hover:bg-gray-200";
   return `/**
  * ${$tr("init.comments.userDetailPage")}
  * ${$tr("init.comments.dynamicRoute")}
+ * load(ctx) runs on the server. The client receives the result as props.data and writes the store.
  */
 
-/** ${$tr("init.comments.userPageProps")} */
-interface UserProps {
-  /** ${$tr("init.comments.routeParams")} */
-  params: {
-    id: string;
-  };
+import type { LoadContext } from "@dreamer/dweb";
+${hook.importLine}
+import type { UserPageData } from "../../models/user.ts";
+import type { UserService } from "../../services/user.ts";
+import { applyUserPage, userStore } from "../../stores/user.ts";
+
+export function load(ctx: LoadContext): UserPageData {
+  const id = ctx.params.id ?? "";
+  return ctx.container.get<UserService>("user").read(id);
 }
 
-/** ${$tr("init.comments.mockUserData")} */
-const users: Record<string, { name: string; email: string; role: string }> = {
-  "1": { name: "${
-    $tr("init.template.user1Name")
-  }", email: "user1@example.com", role: "${$tr("init.template.user1Role")}" },
-  "2": { name: "${
-    $tr("init.template.user2Name")
-  }", email: "user2@example.com", role: "${$tr("init.template.user2Role")}" },
-  "3": { name: "${
-    $tr("init.template.user3Name")
-  }", email: "user3@example.com", role: "${$tr("init.template.user3Role")}" },
-};
+interface UserProps {
+  data?: UserPageData;
+}
 
-/**
- * ${$tr("init.comments.userDetailPage")}
- */
-export default function User({ params }: UserProps) {
-  const user = users[params.id];
+export default function User({ data }: UserProps) {
+  applyUserPage(data);
+  ${hook.bind}(userStore);
+  const links = (
+    <div ${attr}="mt-8 flex flex-wrap gap-4">
+      {state.links.map((item) => (
+        <a key={item.href} href={item.href} ${attr}="${linkClass}">
+          {item.label}
+        </a>
+      ))}
+    </div>
+  );
 
-  if (!user) {
+  if (!state.found) {
     return (
       <div ${attr}="py-16 px-5 text-center">
-        <h1 ${attr}="mb-4 text-2xl font-bold text-red-500">${
-    $tr("init.template.userNotFound")
-  }</h1>
-        <p ${attr}="mb-4">${
-    $tr("init.template.userNotFoundDescPrefix")
-  }{params.id}${$tr("init.template.userNotFoundDescSuffix")}</p>
+        <h1 ${attr}="mb-4 text-2xl font-bold text-red-500">{state.notFoundTitle}</h1>
+        <p ${attr}="mb-4">{state.notFoundDescription}</p>
         <a
           href="/"
           ${attr}="mt-5 inline-block rounded-md bg-blue-600 px-5 py-2.5 text-white no-underline hover:bg-blue-700"
         >
-          ${$tr("init.template.backToHome")}
+          {state.backLabel}
         </a>
+        {links}
       </div>
     );
   }
 
   return (
     <div ${attr}="py-5">
-      <h1 ${attr}="mb-8 text-3xl font-bold">${
-    $tr("init.template.userDetail")
-  }</h1>
+      <h1 ${attr}="mb-8 text-3xl font-bold">{state.title}</h1>
 
       <div ${attr}="flex items-center gap-6 rounded-xl bg-white p-8 shadow-md">
         <div ${attr}="flex h-20 w-20 shrink-0 items-center justify-center rounded-full ${avatarGradient} text-3xl font-bold text-white">
-          {user.name.charAt(0)}
+          {state.name.charAt(0)}
         </div>
         <div>
-          <h2 ${attr}="mb-2 text-2xl font-semibold">{user.name}</h2>
-          <p ${attr}="mb-2.5 text-gray-600">{user.email}</p>
+          <h2 ${attr}="mb-2 text-2xl font-semibold">{state.name}</h2>
+          <p ${attr}="mb-2.5 text-gray-600">{state.email}</p>
           <span ${attr}="inline-block rounded-full bg-indigo-500 px-3 py-1 text-sm text-white">
-            {user.role}
+            {state.role}
           </span>
         </div>
       </div>
 
-      <div ${attr}="mt-8 flex flex-wrap gap-4">
-        <a
-          href="/user/1"
-          ${attr}="rounded-md bg-gray-100 px-5 py-2.5 text-gray-800 no-underline transition-colors hover:bg-gray-200"
-        >
-          ${$tr("init.template.user1")}
-        </a>
-        <a
-          href="/user/2"
-          ${attr}="rounded-md bg-gray-100 px-5 py-2.5 text-gray-800 no-underline transition-colors hover:bg-gray-200"
-        >
-          ${$tr("init.template.user2")}
-        </a>
-        <a
-          href="/user/3"
-          ${attr}="rounded-md bg-gray-100 px-5 py-2.5 text-gray-800 no-underline transition-colors hover:bg-gray-200"
-        >
-          ${$tr("init.template.user3")}
-        </a>
-      </div>
+      {links}
     </div>
   );
 }

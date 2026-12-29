@@ -44,6 +44,9 @@ export const DEFAULT_PORT_BASE = 3000;
 /** fetchDreamerVersions 失败时 view 引擎的兜底版本 */
 export const FALLBACK_VIEW_VERSION = "3.0.0";
 
+/** fetchDreamerVersions 失败时 @dreamer/store 的兜底版本（Web 应用才写入依赖） */
+export const FALLBACK_STORE_VERSION = "2.0.0";
+
 /**
  * Preact 基准版本（模板中写成 `^${PREACT_VERSION}`，与根项目一致；与 @dreamer/render@^1.5（Preact 11）对齐）
  */

@@ -10,6 +10,7 @@ import {
   getFullCommonConfigMainTs,
   getFullSingleAppConfigMainTs,
 } from "./config-full.ts";
+import { modelFileBanner } from "./data-layer.ts";
 import {
   extraAvailableConfigBlock,
   extraConfigFields,
@@ -486,7 +487,8 @@ export function noop(): void {}
 
 /** common 目录下 model、service、hook 等占位模块 */
 export function getCommonSubdirModTs(moduleName: string): string {
-  return `/**
+  const banner = moduleName === "models" ? modelFileBanner() : "";
+  return `${banner}/**
  * common/${moduleName}
  * ${$tr("init.comments.commonModuleDesc", { moduleName })}
  */

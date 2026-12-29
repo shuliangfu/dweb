@@ -16,9 +16,15 @@ function prefixPath(prefix: string, relativePath: string): string {
 
 /** ---------- restful（现行模板） ---------- */
 
+function greetingServiceImport(pathPrefix: string): string {
+  const depth = pathPrefix.split("/").filter(Boolean).length + 1;
+  return `${"../".repeat(depth)}services/greeting.ts`;
+}
+
 /** routes/index.ts —— restful 最小 API 示例 */
-export function getApiIndexTsRestful(): string {
-  const helloMsg = $tr("init.template.apiHelloMessage");
+export function getApiIndexTsRestful(
+  serviceFrom = "../services/greeting.ts",
+): string {
   const createdMsg = $tr("init.template.apiCreatedMessage");
   return `/**
  * ${$tr("init.template.apiHelloComment")}
@@ -27,12 +33,15 @@ export function getApiIndexTsRestful(): string {
 
 import type { ApiContext } from "@dreamer/dweb";
 import { json } from "@dreamer/router";
+import type { GreetingService } from ${JSON.stringify(serviceFrom)};
 
 /**
  * GET /
+ * 文案在 GreetingService 里，路由只从容器取出。
  */
-export function GET(_ctx: ApiContext) {
-  return json({ message: ${JSON.stringify(helloMsg)} });
+export function GET(ctx: ApiContext) {
+  const greeting = ctx.container.get<GreetingService>("greeting").read();
+  return json(greeting);
 }
 
 /**
@@ -177,8 +186,9 @@ export async function POST(ctx: ApiContext) {
 /** ---------- action（方法式） ---------- */
 
 /** routes/index.ts —— action：index／create */
-export function getApiIndexTsAction(): string {
-  const helloMsg = $tr("init.template.apiHelloMessage");
+export function getApiIndexTsAction(
+  serviceFrom = "../services/greeting.ts",
+): string {
   const createdMsg = $tr("init.template.apiCreatedMessage");
   return `/**
  * ${$tr("init.template.apiHelloComment")}
@@ -187,10 +197,12 @@ export function getApiIndexTsAction(): string {
 
 import type { ApiContext } from "@dreamer/dweb";
 import { json } from "@dreamer/router";
+import type { GreetingService } from ${JSON.stringify(serviceFrom)};
 
-/** GET/POST /（无方法段时回落 index） */
-export function index(_ctx: ApiContext) {
-  return json({ message: ${JSON.stringify(helloMsg)} });
+/** GET/POST /（无方法段时回落 index）。文案在 GreetingService 里。 */
+export function index(ctx: ApiContext) {
+  const greeting = ctx.container.get<GreetingService>("greeting").read();
+  return json(greeting);
 }
 
 /** POST //create */
@@ -342,12 +354,13 @@ export function listApiRouteFiles(
   options: ListApiRouteFilesOptions = {},
 ): Array<{ relativePath: string; content: string }> {
   const prefix = options.pathPrefix?.replace(/^\/+|\/+$/g, "") ?? "";
+  const greetingFrom = greetingServiceImport(prefix);
   const files: Array<{ relativePath: string; content: string }> = [];
 
   if (apiMode === "restful") {
     files.push({
       relativePath: prefixPath(prefix, "index.ts"),
-      content: getApiIndexTsRestful(),
+      content: getApiIndexTsRestful(greetingFrom),
     });
     if (exampleLevel === "with-about") {
       files.push(
@@ -371,7 +384,7 @@ export function listApiRouteFiles(
   // action（默认）
   files.push({
     relativePath: prefixPath(prefix, "index.ts"),
-    content: getApiIndexTsAction(),
+    content: getApiIndexTsAction(greetingFrom),
   });
   if (exampleLevel === "with-about") {
     files.push(

@@ -81,6 +81,13 @@ export interface ConsoleContext {
     message: string,
     defaultValue?: boolean,
   ): Promise<boolean>;
+  /**
+   * 挂起当前命令，直到 `signal` 被取消（`dweb-cli run --timeout`）。
+   * `dweb-cli run` 会在命令函数返回后退出进程。长驻服务要 await 这个方法，
+   * 作用与 @dreamer/console 的 `Command.keepAlive()` 相同：命令结束后不自动退出。
+   * Ctrl+C 仍由 App 的信号处理结束进程。
+   */
+  keepAlive(): Promise<void>;
 
   prompt: typeof consoleIo.prompt;
   confirm: typeof consoleIo.confirm;
@@ -228,6 +235,12 @@ export function createConsoleContext(
       if (value === true || value === false) return value;
       ensureRunning(signal);
       return await consoleIo.confirm(message, defaultValue);
+    },
+    keepAlive() {
+      if (signal.aborted) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
     },
 
     prompt: guard(signal, consoleIo.prompt),
