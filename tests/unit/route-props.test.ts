@@ -6,8 +6,8 @@ import { describe, expect, it } from "@dreamer/test";
 import type { LoadContext } from "../../src/types/context.ts";
 import {
   callModuleLoad,
-  type RoutePropsInput,
   resolvePageQuery,
+  type RoutePropsInput,
   routeViewProps,
 } from "../../src/feature/route-props.ts";
 
@@ -93,12 +93,14 @@ describe("route-props.ts", () => {
     });
 
     it("pathname：有值就用；空字符串回退 path，再回退 /", () => {
-      expect(routeViewProps({ pathname: "/home", path: "/other" }).pathname).toBe(
-        "/home",
-      );
-      expect(routeViewProps({ pathname: "", path: "/from-path" }).pathname).toBe(
-        "/from-path",
-      );
+      expect(routeViewProps({ pathname: "/home", path: "/other" }).pathname)
+        .toBe(
+          "/home",
+        );
+      expect(routeViewProps({ pathname: "", path: "/from-path" }).pathname)
+        .toBe(
+          "/from-path",
+        );
       expect(routeViewProps({ pathname: null, path: "/from-path" }).pathname)
         .toBe("/from-path");
       expect(routeViewProps({}).pathname).toBe("/");

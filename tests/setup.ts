@@ -18,7 +18,9 @@ import {
   IS_NODE,
   join,
   platform,
+  readdirSync,
   remove,
+  removeSync,
   resolve,
   setEnv,
 } from "@dreamer/runtime-adapter";
@@ -40,6 +42,52 @@ export function getRepoRoot(): string {
   const fileDir = dirname(decodeURIComponent(p as string));
   return resolve(fileDir, "..");
 }
+
+/**
+ * `tests/data` 下集成测试的假项目根。
+ * `dweb-integration-*` 带 `deno.json` 时会变成 workspace 成员。
+ */
+function isIntegrationTempName(name: string): boolean {
+  return name.startsWith("dweb-integration-") ||
+    name.startsWith("dweb-api-init-parent-") ||
+    name.startsWith("dweb-console-init-parent-");
+}
+
+/**
+ * 删掉 `tests/data` 里集成测试留下的临时目录。
+ * 套件自己的 afterAll 会删；进程退出时再扫一遍，避免中断后留在磁盘上。
+ */
+export function removeIntegrationTempDirs(): void {
+  const dataDir = join(getRepoRoot(), "tests", "data");
+  let entries;
+  try {
+    entries = readdirSync(dataDir);
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory || !isIntegrationTempName(entry.name)) {
+      continue;
+    }
+    try {
+      removeSync(join(dataDir, entry.name), { recursive: true });
+    } catch {
+      // 目录仍被占用时，留给下一次退出再删。
+    }
+  }
+}
+
+function sweepIntegrationTempsOnExit(): void {
+  const g = globalThis as {
+    addEventListener?: (type: string, fn: () => void) => void;
+    process?: { on?: (event: string, fn: () => void) => void };
+  };
+  const run = () => removeIntegrationTempDirs();
+  g.addEventListener?.("unload", run);
+  g.process?.on?.("exit", run);
+}
+
+sweepIntegrationTempsOnExit();
 
 /**
  * 子进程 spawn 时使用的 cwd（对传入路径做 Windows 反斜杠规范化）。

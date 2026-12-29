@@ -626,7 +626,10 @@ describe("context.ts", () => {
 });
 
 /** 最小 HttpContext，只填 buildApiRouteContext 必读字段。 */
-function apiHttp(request: Request, extra: Record<string, unknown> = {}): HttpContext {
+function apiHttp(
+  request: Request,
+  extra: Record<string, unknown> = {},
+): HttpContext {
   return {
     request,
     path: new URL(request.url).pathname,
