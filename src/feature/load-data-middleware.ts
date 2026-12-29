@@ -216,11 +216,12 @@ export function createLoadDataMiddleware(
         matchedRoute: snapshotMatchedRoute(match.route),
       });
 
-      const getSpecialFile = (router as {
+      const appRouter = router as {
         getSpecialFile?: (name: string) => string | undefined;
-      }).getSpecialFile;
-      const appPath = typeof getSpecialFile === "function"
-        ? getSpecialFile("_app")
+      };
+      // 必须按方法调用。拆下来再调会丢掉 this，FileRouter 读 this.specialFiles 会抛错。
+      const appPath = typeof appRouter.getSpecialFile === "function"
+        ? appRouter.getSpecialFile("_app")
         : undefined;
       let appData: unknown;
       if (appPath) {

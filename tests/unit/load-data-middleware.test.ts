@@ -331,6 +331,36 @@ export function load(ctx) {
     expect(body.appData).toEqual({ mark: "1", empty: "" });
   });
 
+  it("getSpecialFile 按方法调用，能读到 this 上的 _app", async () => {
+    class AppRouter {
+      files = new Map<string, string>([["_app", appPath]]);
+      match() {
+        return {
+          isApi: false,
+          params: {},
+          query: {},
+          route: { path: "/query", fullPath: queryPagePath },
+        };
+      }
+      getLayoutPathsForPath() {
+        return [];
+      }
+      getSpecialFile(name: string) {
+        return this.files.get(name);
+      }
+    }
+    const middleware = createMiddleware(new AppRouter() as unknown as Router);
+    const req = mockContext(`${DWEB_DATA_PATH}?a=7`, "GET", {
+      [DWEB_DATA_PATH_HEADER]: "/query",
+    });
+
+    await middleware(req.ctx as HttpContext, req.next);
+
+    expect(req.ctx.response?.status).toBe(200);
+    const body = await readJson(req.ctx.response);
+    expect(body.appData).toEqual({ mark: "7", empty: null });
+  });
+
   it("_app.load 返回 Response 时短路", async () => {
     const redirectApp = join("src", "routes", "_app-redirect.tsx");
     await writeTextFile(
