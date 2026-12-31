@@ -2315,31 +2315,17 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.18.0] - 2026-12-29
-
-### Added
-
-- **`_app` `load`**: `_app.tsx` exports `load(ctx)` like `_layout.tsx`. The
-  return value is `props.data` and is not spread onto props. A `Response` is
-  sent and rendering stops. `load` runs on the first SSR, hybrid, CSR, and SSG
-  paint, and on `GET /__data`. Client navigation does not render the document
-  shell again.
-- **Route view props**: the page, each `_layout`, and `_app` share `params`,
-  `query`, `cookies`, `path`, `pathname`, `search`, `url`, `method`,
-  `requestId`, and `data` on View, Preact, and React. `_layout` and `_app` also
-  receive `children`. `headers`, `req`, `session`, `res`, `app`, `container`,
-  `body`, `clientIp`, and `matchedRoute` stay on `load(ctx)`. GET `query` is
-  read from the request URL when the route match has none. `?b=` stays `""`.
-
-### Fixed
-
-- **`GET /__data`**: `_app` is loaded with the router method's `this` kept, so
-  client navigation receives `_app` data.
+### [3.18.1] - 2026-12-31
 
 ### Changed
 
-- **`deno.lock`**: unused specifier entries were removed. Import ranges in
-  `deno.json` are unchanged.
+- **Build `clean` defaults to true**: an unset `app.build.build.clean` (and the
+  legacy flat `app.build.clean`) wipes that app's output directory before plugin
+  `onBuild`. Set `false` to keep old hashed JS and CSS. The esbuild builder
+  still receives `clean: false` after that wipe, so Tailwind CSS written in
+  `onBuild` stays.
+- **Dependencies**: `@dreamer/storage` is `^1.2.0`. The `tsx` dev dependency is
+  `^4.23.18`. `deno.lock` records those resolutions.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

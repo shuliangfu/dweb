@@ -680,7 +680,9 @@ Hybrid/SSR/SSG 首屏清空再 mount 或走 `hydrate`，以及何时水合。
 - `build.client`：`entry`、`entries`、`output`、`engine`、`serverSideRouteBundle`、`bundle`（`minify`、`legalComments`、`sourcemap`、`splitting`、`format`、`external`、`alias`、`chunkNames`
   等）、`html`（`template`、`title`）、`plugins`、`sourcemap`、`cssImport`、`debug`、`logger`、`lang`。
 - `build.assets`：`css`（`extract`、`minify`、`autoprefix`）、`images`（`compress`、`format`、`hash`、`quality`）、`publicDir`、`assetsDir`、`exclude`。
-- `build.build`：`mode`、`clean`（默认 `true`，构建前清空输出目录，含旧 hashed JS/CSS；`false` 才保留旧产物）、`cache`、`incremental`、`watch`、`onProgress`、`silent`、`slowBuildThreshold`、`validateConfig`、`logLevel`、`reportHTML`、`skipOutputLog`。
+- `build.build`：`mode`、`clean`（默认 `true`，构建前清空输出目录，含旧 hashed
+  JS/CSS；`false`
+  才保留旧产物）、`cache`、`incremental`、`watch`、`onProgress`、`silent`、`slowBuildThreshold`、`validateConfig`、`logLevel`、`reportHTML`、`skipOutputLog`。
 - `build.devCache`：`maxCssRouteCacheSize`（默认
   500）、`maxVersionMapSize`（默认 2000）、`evictionBatchInterval`（默认 50）。
 - `build.validateConfig`、`build.lang`。

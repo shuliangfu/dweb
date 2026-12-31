@@ -4,16 +4,27 @@
 
 ## 📋 Test Overview
 
-| Item             | Value                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework        | 3.18.0                                                                                                                                                               |
-| Test framework   | @dreamer/test@^1.2.6                                                                                                                                                 |
-| Test date        | 2026-12-29 (Asia/Shanghai)                                                                                                                                           |
-| Test environment | Official GitHub Actions CI for this release is recorded in the v3.18.0 section below. Local full-suite counts were not finished and stay in the historical sections. |
+| Item             | Value                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework        | 3.18.1                                                                                                                                                             |
+| Test framework   | @dreamer/test@^1.2.6                                                                                                                                               |
+| Test date        | 2026-12-31 (Asia/Shanghai)                                                                                                                                         |
+| Test environment | Official GitHub Actions CI for this release is recorded in the v3.18.1 section below. Local full-suite counts were not re-run and stay in the historical sections. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.18.1 release check (2026-12-31)
+
+Release 3.18.1 makes unset build `clean` default to true, so each app output
+directory is wiped before plugin `onBuild`. Explicit `false` keeps old output.
+It also raises `@dreamer/storage` to `^1.2.0` and the `tsx` dev dependency to
+`^4.23.18`, and refreshes `deno.lock`. Official GitHub Actions CI on `dev` for
+commit `1b21eb68` was green in all 9 jobs before the release
+(https://github.com/shuliangfu/dweb/actions/runs/52895377867). Tests were not
+re-run locally after the version bump. The local full-suite counts below are
+unchanged from earlier versions.
 
 ### v3.18.0 release check (2026-12-29)
 
