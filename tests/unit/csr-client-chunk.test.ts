@@ -26,6 +26,10 @@ describe("csr-client-chunk", () => {
     expect(getChunkBaseName("index-Ab12Cd.js")).toBe("index");
     expect(isClientChunkFile("/chunk-ABCDEF.js")).toBe(true);
     expect(isClientChunkFile("/_client.js")).toBe(false);
+    expect(isClientChunkFile("/assets/app-web/sql-wasm.js")).toBe(false);
+    expect(isClientChunkFile("/assets/app-web/canvaskit/canvaskit.js")).toBe(
+      false,
+    );
   });
 
   it("末段唯一 create-*.js 应匹配深层路径", () => {

@@ -285,6 +285,10 @@ export function isClientChunkFile(pathname: string): boolean {
     return false;
   }
 
+  // /assets/ 是静态目录。开发态把它当成 chunk 时，内存里没有这份文件会直接 404，
+  // 静态插件没有机会把 sql-wasm.js、flutter_bootstrap.js 这类脚本发出去。
+  if (pathname.startsWith("/assets/")) return false;
+
   // 匹配 esbuild chunk：
   // - 带 hash：/name-hash.js 或 /path/name-hash.js（hash 6–10 位，含小写，与 getChunkBaseName 一致）
   // - 无 hash：/name.js 或 /path/name.js（开发模式 chunkNames: "[name]" 时）
