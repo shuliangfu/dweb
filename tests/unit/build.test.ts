@@ -325,6 +325,22 @@ describe("构建集成 (build.ts)", () => {
       expect(builder).toBeDefined();
     });
 
+    it("未配置 clean 时默认为 true", () => {
+      expect(resolveAppBuildOptions({}).clean).toBe(true);
+      expect(resolveAppBuildOptions({
+        build: { server: { output: "dist/frontend" } },
+      }).clean).toBe(true);
+    });
+
+    it("显式 clean: false 保持不清理", () => {
+      expect(resolveAppBuildOptions({
+        build: { build: { clean: false } },
+      }).clean).toBe(false);
+      expect(resolveAppBuildOptions({
+        build: { clean: false } as AppConfig["build"],
+      }).clean).toBe(false);
+    });
+
     it("嵌套 build.build.clean 应解析为 true", () => {
       const opts = resolveAppBuildOptions({
         build: {

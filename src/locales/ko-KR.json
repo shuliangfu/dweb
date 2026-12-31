@@ -721,7 +721,7 @@
       "buildAssetsAssetsDirDesc": "에셋 출력 하위 디렉터리 이름（기본 assets）。",
       "buildAssetsExcludeDesc": "복사 시 제외할 경로（publicDir 상대）。예：tailwind.css（플러그인이 컴파일）。",
       "buildModeDesc": "빌드 모드：dev | prod。",
-      "buildCleanDesc": "빌드 전 출력 디렉터리를 비울지 여부（오래된 hashed JS/CSS 제거）。app.build.build.clean에 대응。",
+      "buildCleanDesc": "빌드 전 출력 디렉터리를 비움（오래된 hashed JS/CSS 제거）。기본값 true。false 로 이전 산출물을 유지。app.build.build.clean에 대응。",
       "buildCacheDesc": "빌드 캐시：true는 기본 디렉터리、string은 사용자 경로、false는 비활성。",
       "buildIncrementalDesc": "증분 빌드 활성화 여부。",
       "buildSilentDesc": "조용한 모드（진행 출력 없음）。",

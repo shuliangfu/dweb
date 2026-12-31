@@ -74,6 +74,7 @@ export function toLazyModuleImportSpecifier(
  *
  * 规范路径为嵌套 `app.build.build.*`（BuildAppConfig 继承 BuilderConfig.build）。
  * 兼容旧扁平写法 `app.build.clean` 等：嵌套有值优先，否则回落扁平。
+ * `clean` 未配置时默认为 true，构建前清空输出目录；显式 `false` 才保留旧产物。
  */
 export function resolveAppBuildOptions(config: AppConfig): BuildOptions {
   const buildConfig = (config.build || {}) as Record<string, unknown>;
@@ -105,7 +106,7 @@ export function resolveAppBuildOptions(config: AppConfig): BuildOptions {
 
   return {
     mode: pick<"dev" | "prod">("mode"),
-    clean: pick<boolean>("clean"),
+    clean: pick<boolean>("clean") ?? true,
     cache: pick<boolean | string>("cache"),
     incremental: pick<boolean>("incremental"),
     watch: pick<BuildOptions["watch"]>("watch"),

@@ -724,7 +724,7 @@
       "buildAssetsAssetsDirDesc": "資源輸出子目錄名（預設 assets）。",
       "buildAssetsExcludeDesc": "複製時排除的檔案（相對 publicDir），如 tailwind.css（由外掛編譯）。",
       "buildModeDesc": "構建模式：dev | prod。",
-      "buildCleanDesc": "構建前是否清空輸出目錄（含舊 hashed JS/CSS）。對應 app.build.build.clean。",
+      "buildCleanDesc": "構建前清空輸出目錄（含舊 hashed JS/CSS）。預設 true。設為 false 才保留舊產物。對應 app.build.build.clean。",
       "buildCacheDesc": "構建快取：true 用預設目錄，string 指定目錄，false 停用。",
       "buildIncrementalDesc": "是否啟用增量編譯。",
       "buildSilentDesc": "靜默模式（不輸出進度）。",

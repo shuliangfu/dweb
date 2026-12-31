@@ -721,7 +721,7 @@
       "buildAssetsAssetsDirDesc": "Nama subdirektori keluaran aset（default assets）。",
       "buildAssetsExcludeDesc": "Kecualikan saat menyalin（relatif ke publicDir），mis. tailwind.css（dikompilasi plugin）。",
       "buildModeDesc": "Mode build：dev | prod。",
-      "buildCleanDesc": "Kosongkan direktori keluaran sebelum build（menghapus JS/CSS ter-hash lama）。Sesuai app.build.build.clean。",
+      "buildCleanDesc": "Kosongkan direktori keluaran sebelum build（menghapus JS/CSS ter-hash lama）。Bawaan true。false menyimpan hasil lama。Sesuai app.build.build.clean。",
       "buildCacheDesc": "Cache build：true untuk dir. default、string untuk dir. kustom、false untuk menonaktifkan。",
       "buildIncrementalDesc": "Aktifkan build inkremental。",
       "buildSilentDesc": "Mode senyap（tanpa keluaran progres）。",

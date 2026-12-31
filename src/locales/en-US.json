@@ -738,7 +738,7 @@
       "buildAssetsAssetsDirDesc": "Assets output subdir name (default assets).",
       "buildAssetsExcludeDesc": "Exclude from copy (relative to publicDir), e.g. tailwind.css (compiled by plugin).",
       "buildModeDesc": "Build mode: dev | prod.",
-      "buildCleanDesc": "Clean output dirs before build (removes old hashed JS/CSS). Maps to app.build.build.clean.",
+      "buildCleanDesc": "Clean output dirs before build (removes old hashed JS/CSS). Default true. Set false to keep previous output. Maps to app.build.build.clean.",
       "buildCacheDesc": "Build cache: true for default dir, string for custom dir, false to disable.",
       "buildIncrementalDesc": "Enable incremental builds.",
       "buildSilentDesc": "Silent mode (no progress output).",

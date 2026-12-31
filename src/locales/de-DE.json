@@ -721,7 +721,7 @@
       "buildAssetsAssetsDirDesc": "Name des Asset-Ausgabeunterordners（Standard assets）。",
       "buildAssetsExcludeDesc": "Beim Kopieren ausschließen（relativ zu publicDir），z. B. tailwind.css（vom Plugin kompiliert）。",
       "buildModeDesc": "Build-Modus：dev | prod。",
-      "buildCleanDesc": "Ausgabeverzeichnisse vor dem Build leeren（entfernt alte gehashte JS/CSS）。Entspricht app.build.build.clean。",
+      "buildCleanDesc": "Ausgabeverzeichnisse vor dem Build leeren（entfernt alte gehashte JS/CSS）。Standard true。false behält die alte Ausgabe。Entspricht app.build.build.clean。",
       "buildCacheDesc": "Build-Cache：true für Standardverzeichnis、string für eigenes Verzeichnis、false zum Deaktivieren。",
       "buildIncrementalDesc": "Inkrementelle Builds aktivieren。",
       "buildSilentDesc": "Stiller Modus（keine Fortschrittsausgabe）。",
