@@ -720,8 +720,10 @@ corresponding library.
 - `build.assets`: `css` (`extract`, `minify`, `autoprefix`), `images`
   (`compress`, `format`, `hash`, `quality`), `publicDir`, `assetsDir`,
   `exclude`.
-- `build.build`: `mode`, `clean`, `cache`, `incremental`, `watch`, `onProgress`,
-  `silent`, `slowBuildThreshold`, `validateConfig`, `logLevel`, `reportHTML`,
+- `build.build`: `mode`, `clean` (default `true`: wipe the output directory
+  before build, including old hashed JS/CSS; set `false` to keep previous
+  output), `cache`, `incremental`, `watch`, `onProgress`, `silent`,
+  `slowBuildThreshold`, `validateConfig`, `logLevel`, `reportHTML`,
   `skipOutputLog`.
 - `build.devCache`: `maxCssRouteCacheSize` (default 500), `maxVersionMapSize`
   (default 2000), `evictionBatchInterval` (default 50).

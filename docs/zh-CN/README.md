@@ -2361,29 +2361,16 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.18.0] - 2026-12-29
-
-### 新增
-
-- **`_app` 的 `load`**：`_app.tsx` 可以像 `_layout.tsx` 一样导出 `load(ctx)`。
-  返回值在 `props.data`，不会展开到 props 上。返回 `Response` 时直接送出并停止
-  渲染。SSR、hybrid、CSR、SSG 的首次绘制和 `GET /__data` 都会调用。客户端切换
-  路由不会再次渲染文档壳。
-- **路由视图 props**：页面、每一层 `_layout` 和 `_app` 在 View、Preact、React
-  上共用 `params`、`query`、`cookies`、`path`、`pathname`、`search`、`url`、
-  `method`、`requestId`、`data`。`_layout` 和 `_app` 另外有 `children`。
-  `headers`、`req`、`session`、`res`、`app`、`container`、`body`、`clientIp`、
-  `matchedRoute` 留在 `load(ctx)`。路由匹配没有 query 时，GET `query` 从请求 URL
-  读取。`?b=` 的值保持 `""`。
-
-### 修复
-
-- **`GET /__data`**：加载 `_app` 时保留路由器方法的 `this`，客户端导航可以读到
-  `_app` 的数据。
+### [3.18.1] - 2026-12-31
 
 ### 变更
 
-- **`deno.lock`**：删掉不再引用的 specifier。`deno.json` 里的版本范围没有改。
+- **构建 `clean` 默认 true**：不写 `app.build.build.clean`（以及旧的扁平
+  `app.build.clean`）时，会在插件 `onBuild` 之前清空该应用的输出目录。写成
+  `false` 才保留旧的 hashed JS 和 CSS。清完目录后，esbuild builder 仍以
+  `clean: false` 调用，`onBuild` 里刚写的 Tailwind CSS 会留下来。
+- **依赖**：`@dreamer/storage` 为 `^1.2.0`。开发依赖 `tsx` 为 `^4.23.18`。
+  `deno.lock` 记入这些解析结果。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

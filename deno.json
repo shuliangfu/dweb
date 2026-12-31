@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/dweb",
-  "version": "3.18.0",
+  "version": "3.18.1",
   "description": "A full-stack Web framework compatible with Deno and Bun, integrating @dreamer/* libraries for an out-of-the-box development experience.",
   "license": "Apache-2.0",
   "exports": {
@@ -61,7 +61,7 @@
     "@dreamer/session": "jsr:@dreamer/session@^1.1.1",
     "@dreamer/service": "jsr:@dreamer/service@^1.1.0",
     "@dreamer/socket-io": "jsr:@dreamer/socket-io@^1.2.2",
-    "@dreamer/storage": "jsr:@dreamer/storage@^1.1.0",
+    "@dreamer/storage": "jsr:@dreamer/storage@^1.2.0",
     "@dreamer/test": "jsr:@dreamer/test@^1.2.6",
     "@dreamer/utils": "jsr:@dreamer/utils@^1.1.0",
     "@dreamer/view": "jsr:@dreamer/view@^3.2.0",

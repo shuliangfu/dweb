@@ -738,7 +738,7 @@
       "buildAssetsAssetsDirDesc": "资源输出子目录名（默认 assets）。",
       "buildAssetsExcludeDesc": "复制时排除的文件（相对 publicDir），如 tailwind.css（由插件编译）。",
       "buildModeDesc": "构建模式：dev | prod。",
-      "buildCleanDesc": "构建前是否清空输出目录（含旧 hashed JS/CSS）。对应 app.build.build.clean。",
+      "buildCleanDesc": "构建前清空输出目录（含旧 hashed JS/CSS）。默认 true。设为 false 才保留旧产物。对应 app.build.build.clean。",
       "buildCacheDesc": "构建缓存：true 用默认目录，string 指定目录，false 禁用。",
       "buildIncrementalDesc": "是否启用增量编译。",
       "buildSilentDesc": "静默模式（不输出进度）。",

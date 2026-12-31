@@ -721,7 +721,7 @@
       "buildAssetsAssetsDirDesc": "Nome do subdiretório de saída de assets（padrão assets）。",
       "buildAssetsExcludeDesc": "Excluir na cópia（relativo a publicDir），ex.：tailwind.css（compilado pelo plugin）。",
       "buildModeDesc": "Modo de build：dev | prod。",
-      "buildCleanDesc": "Limpar diretórios de saída antes do build（remove JS/CSS hasheados antigos）。Corresponde a app.build.build.clean。",
+      "buildCleanDesc": "Limpar diretórios de saída antes do build（remove JS/CSS hasheados antigos）。Padrão true。false mantém a saída anterior。Corresponde a app.build.build.clean。",
       "buildCacheDesc": "Cache de build：true para dir. padrão、string para dir. custom、false para desativar。",
       "buildIncrementalDesc": "Ativar builds incrementais。",
       "buildSilentDesc": "Modo silencioso（sem saída de progresso）。",

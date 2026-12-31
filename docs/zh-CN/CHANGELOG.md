@@ -7,6 +7,25 @@
 
 ---
 
+## [3.18.1] - 2026-12-31
+
+### 变更
+
+- **构建 `clean` 默认 true**：`resolveAppBuildOptions` 返回
+  `pick("clean") ?? true`。嵌套的 `app.build.build.clean` 和旧的扁平
+  `app.build.clean` 都没写时，`App.build` 会在插件 `onBuild` 之前删掉该应用的
+  输出目录。显式写成 `false` 才保留旧产物，包括旧的 hashed JS 和 CSS。两处都写
+  时，仍然是嵌套字段生效。清完目录后，esbuild builder 仍以 `clean: false`
+  调用，第二次清理不会删掉 Tailwind 等插件在 `onBuild` 里刚写的 CSS。
+- **文档和 init 文案**：`APP_CONFIG` 里的 `clean` 字段，以及 init 注释
+  `buildCleanDesc`（zh-CN、zh-TW、en-US、ja-JP、ko-KR、fr-FR、de-DE、es-ES、
+  pt-BR、id-ID）写明默认是 true，`false` 才保留旧产物。
+- **`@dreamer/storage`**：`deno.json` 和 `package.json` 改为 `^1.2.0`（原先
+  `^1.1.0`）。
+- **`tsx`**：开发依赖改为 `^4.23.18`（原先 `^4.23.16`）。
+- **`deno.lock`**：锁文件解析到 `@dreamer/storage@1.2.0` 和
+  `tsx@4.23.18`，并记入 上一份锁里没有列出的工作区 specifier。
+
 ## [3.18.0] - 2026-12-29
 
 ### 新增

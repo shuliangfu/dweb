@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/dweb",
-  "version": "3.18.0",
+  "version": "3.18.1",
   "description": "A full-stack Web framework compatible with Deno, Bun and Node.js, integrating @dreamer/* libraries for an out-of-the-box development experience.",
   "type": "module",
   "license": "Apache-2.0",
@@ -61,7 +61,7 @@
     "@dreamer/service": "npm:@jsr/dreamer__service@^1.1.0",
     "@dreamer/session": "npm:@jsr/dreamer__session@^1.1.1",
     "@dreamer/socket-io": "npm:@jsr/dreamer__socket-io@^1.2.2",
-    "@dreamer/storage": "npm:@jsr/dreamer__storage@^1.1.0",
+    "@dreamer/storage": "npm:@jsr/dreamer__storage@^1.2.0",
     "@dreamer/utils": "npm:@jsr/dreamer__utils@^1.1.0",
     "@dreamer/view": "npm:@jsr/dreamer__view@^3.2.0",
     "@dreamer/websocket": "npm:@jsr/dreamer__websocket@^1.1.0",
@@ -82,7 +82,7 @@
   "devDependencies": {
     "@dreamer/test": "npm:@jsr/dreamer__test@^1.2.6",
     "playwright": "1.66.0",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.18"
   },
   "overrides": {
     "preact": "^11.3.0",

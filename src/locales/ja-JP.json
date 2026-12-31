@@ -721,7 +721,7 @@
       "buildAssetsAssetsDirDesc": "アセット出力サブディレクトリ名（既定 assets）。",
       "buildAssetsExcludeDesc": "コピー時に除外するパス（publicDir 相対）。例：tailwind.css（プラグインがコンパイル）。",
       "buildModeDesc": "ビルドモード：dev | prod。",
-      "buildCleanDesc": "ビルド前に出力ディレクトリを空にするか（古い hashed JS/CSS を削除）。app.build.build.clean に対応。",
+      "buildCleanDesc": "ビルド前に出力ディレクトリを空にする（古い hashed JS/CSS を削除）。既定は true。false で旧成果物を残す。app.build.build.clean に対応。",
       "buildCacheDesc": "ビルドキャッシュ：true は既定ディレクトリ、string は任意パス、false は無効。",
       "buildIncrementalDesc": "インクリメンタルビルドを有効化するか。",
       "buildSilentDesc": "サイレントモード（進捗出力なし）。",

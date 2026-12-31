@@ -8,6 +8,28 @@ and this project adheres to
 
 ---
 
+## [3.18.1] - 2026-12-31
+
+### Changed
+
+- **Build `clean` defaults to true**: `resolveAppBuildOptions` returns
+  `pick("clean") ?? true`. When neither nested `app.build.build.clean` nor the
+  legacy flat `app.build.clean` is set, `App.build` deletes that app's output
+  directory before plugin `onBuild`. An explicit `false` keeps the previous
+  output, including old hashed JS and CSS. Nested `build.build.clean` still wins
+  when both forms are set. After that wipe, the esbuild builder is called with
+  `clean: false`, so a second clean does not delete CSS that a plugin such as
+  Tailwind wrote during `onBuild`.
+- **Docs and init copy**: the `clean` field in `APP_CONFIG` and the init comment
+  `buildCleanDesc` (zh-CN, zh-TW, en-US, ja-JP, ko-KR, fr-FR, de-DE, es-ES,
+  pt-BR, id-ID) say the default is true and that `false` keeps the previous
+  output.
+- **`@dreamer/storage`**: `deno.json` and `package.json` depend on `^1.2.0`
+  (previously `^1.1.0`).
+- **`tsx`**: the dev dependency is `^4.23.18` (previously `^4.23.16`).
+- **`deno.lock`**: the lock resolves `@dreamer/storage@1.2.0` and `tsx@4.23.18`,
+  and records workspace specifiers the previous lock did not list.
+
 ## [3.18.0] - 2026-12-29
 
 ### Added
