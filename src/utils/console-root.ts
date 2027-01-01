@@ -9,7 +9,10 @@ import { cwd, exists, join } from "@dreamer/runtime-adapter";
 import { getProjectInfo } from "./project.ts";
 
 export interface ResolveConsoleRootOptions {
-  /** 多应用时的应用目录名，默认 `console` */
+  /**
+   * 多应用目录名，默认 `console`。
+   * `dweb-cli run` 不传这个字段，也不能用 `-a` 改目录。
+   */
   app?: string;
   /** 显式覆盖 console 根（绝对或相对项目根） */
   consoleDir?: string;
@@ -58,6 +61,6 @@ export async function resolveConsoleRoot(
 
   throw new Error(
     `Console app directory not found: ${root} (expected routes/ or config/). ` +
-      `Init a multi-app project with kind=console, or pass -a <name>.`,
+      `Init a multi-app project with kind=console.`,
   );
 }

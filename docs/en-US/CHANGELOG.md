@@ -24,6 +24,21 @@ and this project adheres to
   `keepAlive()` throws `ConsoleKeepAliveError` unless the call passes
   `{ keepAlive: true, signal }`. A missing route throws
   `ConsoleRouteNotFoundError`.
+- **`dweb-cli run --help`**: `-h` or `--help` prints console command usage and
+  does not run the command. With no route, every command is listed. With a
+  route, that command (or its module) is listed. Parameters come from literal
+  `ctx.arg`, `ctx.option`, `ctx.flag`, `ctx.inputArg`, `ctx.inputOption`,
+  `ctx.confirmFlag`, `ctx.args`, and `ctx.options` reads in the action, plus
+  `--name` written in the comment directly above it. Interactive `input`,
+  `confirm`, and `inputPassword` calls are listed as prompts. `--list` stays
+  the short name-and-description list.
+
+### Removed
+
+- **`dweb-cli run -a`/`--app`**: the flag is rejected (exit 2) and is not passed
+  to the command. `run` always uses the one console app: the project root for a
+  single app, or the `console` directory in a multi-app project. `dev`,
+  `build`, `start`, `preview`, `generate`, and `test` still accept `-a`/`--app`.
 
 ## [3.18.1] - 2026-12-31
 

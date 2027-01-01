@@ -16,7 +16,7 @@ export function getConsoleHelloTs(): string {
  * 位置参数：ctx.arg(0) 或 ctx.args。选项：ctx.option("name")、ctx.flag("force")。
  * 命令行没给时再用 ctx.inputArg / ctx.inputOption / ctx.confirmFlag，
  * 或直接 ctx.input、ctx.confirm、ctx.select、ctx.table 等控制台方法。
- * 框架选项：-a/--app、-l/--list、--timeout。
+ * 框架选项：-l/--list、--timeout。-h/--help 按 ctx 的读取打印用法，不执行命令。不接受 -a/--app。
  */
 
 import type { ConsoleContext } from "@dreamer/dweb";

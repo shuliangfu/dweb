@@ -49,7 +49,7 @@ export function getReadmeMd(opts: InitOptions): string {
     }
     for (const app of consoleApps) {
       lines.push($tr("init.readme.consoleApp", { app: app.name }), "");
-      lines.push(fence([`dweb-cli run hello/world -a ${app.name}`]), "");
+      lines.push(fence(["dweb-cli run hello/world"]), "");
     }
   }
 

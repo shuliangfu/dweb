@@ -29,6 +29,7 @@ import {
 import { stubExit } from "../helpers/stub-exit.ts";
 import { chooseListedRoute, main } from "../../src/cmd/run.ts";
 import { $tr } from "../../src/utils/i18n.ts";
+import { preprocessCliArgsForRun } from "../../src/utils/run-passthrough.ts";
 import { PROJECT_CONFIG_ENV } from "../../src/utils/project-import-map.ts";
 
 describe("run (cmd/run.ts)", () => {
@@ -106,9 +107,17 @@ describe("run (cmd/run.ts)", () => {
       const raw = await readTextFile(
         fromFileUrl(new URL(`../../src/locales/${id}.json`, import.meta.url)),
       );
-      const data = JSON.parse(raw) as { run?: { pickRoute?: string } };
+      const data = JSON.parse(raw) as {
+        run?: {
+          pickRoute?: string;
+          helpHeader?: string;
+          helpNotFound?: string;
+        };
+      };
       expect(typeof data.run?.pickRoute).toBe("string");
       expect((data.run?.pickRoute ?? "").length).toBeGreaterThan(0);
+      expect((data.run?.helpHeader ?? "").length).toBeGreaterThan(0);
+      expect((data.run?.helpNotFound ?? "").includes("{route}")).toBe(true);
     }
   });
 
@@ -116,6 +125,64 @@ describe("run (cmd/run.ts)", () => {
     const stub = stubExit();
     try {
       await main([], {});
+      throw new Error("expected exit");
+    } catch (err) {
+      expect(String(err)).toContain("DENO_EXIT:2");
+      expect(stub.code).toBe(2);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it("--help 打印参数且不执行动作", async () => {
+    const dir = await enterTemp("dweb-run-help-", {
+      name: "tmp",
+      version: "0.0.1",
+    });
+    await mkdir(`${dir}/routes/admin`, { recursive: true });
+    await writeTextFile(
+      `${dir}/routes/admin/create.ts`,
+      `export const meta = { description: "后台管理员" };
+export async function run(ctx: {
+  inputArg: (...args: unknown[]) => Promise<string>;
+}): Promise<number> {
+  await ctx.inputArg(0, "管理员账号: ", undefined, true);
+  throw new Error("should not run");
+}
+`,
+    );
+    preprocessCliArgsForRun(["run", "admin/create", "--help"]);
+    const lines: string[] = [];
+    const orig = console.log;
+    console.log = (...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    };
+    const stub = stubExit();
+    try {
+      await main(["admin/create"], {});
+      throw new Error("expected exit");
+    } catch (err) {
+      expect(String(err)).toContain("DENO_EXIT:0");
+      expect(stub.code).toBe(0);
+    } finally {
+      console.log = orig;
+      stub.restore();
+    }
+    const text = lines.join("\n");
+    expect(text).toContain("dweb-cli run admin/create [管理员账号]");
+    expect(text).toContain("后台管理员");
+    expect(text).not.toContain("should not run");
+  });
+
+  it("未知路由的 --help 应 exit 2", async () => {
+    await enterTemp("dweb-run-help-miss-", {
+      name: "tmp",
+      version: "0.0.1",
+    });
+    preprocessCliArgsForRun(["run", "missing/nope", "-h"]);
+    const stub = stubExit();
+    try {
+      await main(["missing/nope"], {});
       throw new Error("expected exit");
     } catch (err) {
       expect(String(err)).toContain("DENO_EXIT:2");

@@ -11,6 +11,7 @@
 import { isMainModule } from "./utils/main-module.ts";
 import {
   preprocessCliArgsForRun,
+  RunAppFlagError,
   RunDoubleDashError,
 } from "./utils/run-passthrough.ts";
 import { perfDump, perfEnabled, perfMark } from "./utils/perf-trace.ts";
@@ -30,6 +31,13 @@ export async function bootCli(): Promise<void> {
       const { error } = await import("./feature/command.ts");
       const { $tr } = await import("./utils/i18n.ts");
       error($tr("run.doubleDashRemoved"));
+      exit(2);
+      return;
+    }
+    if (err instanceof RunAppFlagError) {
+      const { error } = await import("./feature/command.ts");
+      const { $tr } = await import("./utils/i18n.ts");
+      error($tr("run.appFlagRemoved"));
       exit(2);
       return;
     }

@@ -428,9 +428,11 @@ dweb-cli run                  # 交互终端弹出方向键菜单；管道则退
 dweb-cli run hello/world
 dweb-cli run hello:world      # 与 hello/world 同一条路由
 dweb-cli run --list
+dweb-cli run --help                 # 全部命令和参数
+dweb-cli run hello/world -h         # 单条命令的用法，不执行
 dweb-cli run user/add admin admin@qq.com 13800138000
 dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
-dweb-cli run crond/start -a console   # 多应用
+dweb-cli run crond/start          # 只有一个 console 应用；-a/--app 会被拒绝
 dweb-cli run slow/job --timeout 5000  # 超时控制（超时退出码 124）
 dweb-cli generate -t console -n user/seed
 ```
@@ -2248,7 +2250,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `build`          | 构建生产版本                                                                                          | `-a, --app` 指定应用                                                                                                                                                           |
 | `start`          | 启动生产服务器                                                                                        | `-a, --app` 指定应用                                                                                                                                                           |
 | `preview`        | 预览构建结果                                                                                          | `-p, --port` 端口；`-a, --app` 应用                                                                                                                                            |
-| `run [route]`    | 运行控制台命令。`hello:world` 与 `hello/world` 相同。不写路由时，交互终端弹出方向键菜单，否则退出码 2 | `-a, --app`；`-l, --list [模块]`；`--timeout <毫秒>`（退出码 124）。裸 `--` 会被拒绝。命令自己的选项写在路由后面                                                               |
+| `run [route]`    | 运行控制台命令。`hello:world` 与 `hello/world` 相同。不写路由时，交互终端弹出方向键菜单，否则退出码 2 | `-l, --list [模块]`；`-h, --help`（按命令里的 `ctx` 读取列出用法，不执行命令）；`--timeout <毫秒>`（退出码 124）。`-a`/`--app` 会被拒绝。裸 `--` 会被拒绝。命令自己的选项写在路由后面                                                               |
 | `generate (g)`   | 代码生成                                                                                              | `-t, --type` 类型；`-n, --name` 名称；`-a, --app` 应用                                                                                                                         |
 | `test`           | 运行测试（产品级启动器；用例使用 @dreamer/test 编写）                                                 | `-a, --app`；`--unit` / `--integration` / `--e2e`；`-f, --filter`；`--coverage`；`--runtime deno\|bun\|node`；`--report`（Deno 与 Bun）；`--report-dir`；`--verbose`；路径参数 |
 | `lint`           | 代码检查                                                                                              | -                                                                                                                                                                              |
@@ -2265,6 +2267,9 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 **`dweb-cli run`**：参数直接写在路由后面，例如
 `dweb-cli run user/add --username admin`。`-f` 这类短选项只表示布尔值。
+`dweb-cli run --help` 列出全部命令。`dweb-cli run hello/world -h` 按该命令对
+`ctx` 的读取打印参数，并且不执行。
+项目里只有一个 console 应用。`-a`/`--app` 会被拒绝，也不能用来改目录。
 页面 `load` 和 API 处理函数里改用 `ctx.app.console.run`，不必再启动 CLI。
 
 **`dweb-cli test`**：`--filter` 和 `--coverage` 在 Deno、Bun、Node 上都可用。
@@ -2406,6 +2411,13 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
   `ctx.app.console.run("hello/world")`。命令在当前进程里执行，使用当前 App 的
   container，不启动 `dweb-cli`。返回值是退出码。未传
   `{ keepAlive: true, signal }` 时，`keepAlive()` 会抛错。
+- **`dweb-cli run --help`**：按命令对 `ctx` 的读取列出用法。单条路由加 `-h`
+  只打印帮助，不执行命令。
+
+### 移除
+
+- **`dweb-cli run -a`/`--app`**：这个参数会被拒绝，也不会传给命令。`run` 始终使用
+  项目里的那一个 console 应用。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

@@ -439,9 +439,11 @@ dweb-cli run                  # TTY: arrow-key menu; pipe: exit 2
 dweb-cli run hello/world
 dweb-cli run hello:world      # same route as hello/world
 dweb-cli run --list
+dweb-cli run --help                 # every command, with parameters
+dweb-cli run hello/world -h         # one command; does not run it
 dweb-cli run user/add admin admin@qq.com 13800138000
 dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
-dweb-cli run crond/start -a console   # multi-app
+dweb-cli run crond/start          # one console app; -a/--app is rejected
 dweb-cli run slow/job --timeout 5000  # timeout control (exit code 124)
 dweb-cli generate -t console -n user/seed
 ```
@@ -2218,7 +2220,7 @@ Use via `dweb-cli` or `deno task`:
 | `build`          | Build for production                                                                                                        | `-a, --app` app name                                                                                                                                                          |
 | `start`          | Start production                                                                                                            | `-a, --app` app name                                                                                                                                                          |
 | `preview`        | Preview build                                                                                                               | `-p, --port` port; `-a, --app` app                                                                                                                                            |
-| `run [route]`    | Run a console command. `hello:world` matches `hello/world`. No route opens an arrow-key menu on a TTY and exits 2 otherwise | `-a, --app`; `-l, --list [module]`; `--timeout <ms>` (exit 124). A bare `--` is rejected. Command flags follow the route                                                      |
+| `run [route]`    | Run a console command. `hello:world` matches `hello/world`. No route opens an arrow-key menu on a TTY and exits 2 otherwise | `-l, --list [module]`; `-h, --help` (usage from `ctx` reads; does not run the command); `--timeout <ms>` (exit 124). `-a`/`--app` is rejected. A bare `--` is rejected. Command flags follow the route                                                      |
 | `generate (g)`   | Code generation                                                                                                             | `-t, --type` type; `-n, --name` name; `-a, --app` app                                                                                                                         |
 | `test`           | Run tests (host launcher; write cases with `@dreamer/test`)                                                                 | `-a/--app`; `--unit` / `--integration` / `--e2e`; `-f/--filter`; `--coverage`; `--runtime deno\|bun\|node`; `--report` (Deno and Bun); `--report-dir`; `--verbose`; path args |
 | `lint`           | Lint                                                                                                                        | -                                                                                                                                                                             |
@@ -2235,6 +2237,10 @@ Use via `dweb-cli` or `deno task`:
 
 **`dweb-cli run`**: put arguments after the route, for example
 `dweb-cli run user/add --username admin`. Short flags such as `-f` are boolean.
+`dweb-cli run --help` lists every command. `dweb-cli run hello/world -h` prints
+the parameters that command reads from `ctx` and does not run it.
+There is one console app. `-a`/`--app` is rejected and does not select a
+directory.
 From a page `load` or an API handler, call `ctx.app.console.run` instead of
 starting the CLI.
 
@@ -2368,6 +2374,13 @@ not locks.
   current App's container and does not start `dweb-cli`. The return value is the
   exit code. `keepAlive()` throws unless `{ keepAlive: true, signal }` is
   passed.
+- **`dweb-cli run --help`**: lists command usage from `ctx` reads. `-h` on one
+  route does not run that command.
+
+### Removed
+
+- **`dweb-cli run -a`/`--app`**: the flag is rejected and is not passed to the
+  command. `run` always uses the one console app.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

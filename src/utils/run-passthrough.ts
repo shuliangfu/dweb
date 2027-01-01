@@ -5,11 +5,16 @@
  * 入口先把它们摘出来，位置参数留给解析器，再在 cmd/run.ts 合成
  * ConsoleContext.args / options。
  *
- * 框架选项仍留给解析器：`-a`/`--app`、`-l`/`--list`、`--timeout`、`--help`、`--version`。
+ * 框架选项仍留给解析器：`-l`/`--list`、`--timeout`、`--version`。
+ * `-a`/`--app` 已从 `run` 移除：出现即拒绝，不传给命令，也不能改 console 目录。
+ * `-h`/`--help` 不进解析器，也不传给命令：`run` 用它打印路由帮助后退出。
  * 裸 `--` 不再作分隔符，出现即拒绝。
  */
 
 export const RUN_PASSTHROUGH_KEY = "__DWEB_RUN_PASSTHROUGH__";
+
+/** `dweb-cli run -h` / `--help` 已出现。解析器看不到这个选项。 */
+const RUN_HELP_KEY = "__DWEB_RUN_HELP__";
 
 /** `dweb-cli run` 遇到已移除的裸 `--` 分隔符 */
 export class RunDoubleDashError extends Error {
@@ -19,20 +24,26 @@ export class RunDoubleDashError extends Error {
   }
 }
 
+/** `dweb-cli run` 遇到已移除的 `-a`/`--app` */
+export class RunAppFlagError extends Error {
+  constructor() {
+    super("dweb-cli run does not accept -a/--app");
+    this.name = "RunAppFlagError";
+  }
+}
+
 /** run 子命令上由框架消费的长选项 */
 const FRAMEWORK_LONG = new Set([
-  "app",
   "list",
   "timeout",
-  "help",
   "version",
 ]);
 
 /** run 子命令上由框架消费的短选项 */
-const FRAMEWORK_SHORT = new Set(["a", "l", "h", "v"]);
+const FRAMEWORK_SHORT = new Set(["l", "v"]);
 
-/** 这些框架选项带一个值（`--app console`、`--timeout 5000`） */
-const FRAMEWORK_TAKES_VALUE = new Set(["app", "a", "timeout"]);
+/** 这些框架选项带一个值（`--timeout 5000`） */
+const FRAMEWORK_TAKES_VALUE = new Set(["timeout"]);
 
 /** 负号开头但不是选项，例如 `-1`。 */
 function isFlagToken(token: string): boolean {
@@ -45,7 +56,23 @@ function isFlagToken(token: string): boolean {
  * 位置参数保留（`user/add admin admin@qq.com 13800138000`）。
  * 命令选项进透传（`user/add --username admin --email admin@qq.com`）。
  */
+function setRunHelp(value: boolean): void {
+  if (value) {
+    (globalThis as Record<string, unknown>)[RUN_HELP_KEY] = true;
+  } else {
+    delete (globalThis as Record<string, unknown>)[RUN_HELP_KEY];
+  }
+}
+
+/** 读出并清除 `run -h` / `--help`。没出现则为 false。 */
+export function takeRunHelp(): boolean {
+  const marked = (globalThis as Record<string, unknown>)[RUN_HELP_KEY] === true;
+  setRunHelp(false);
+  return marked;
+}
+
 export function preprocessCliArgsForRun(args: string[]): string[] {
+  setRunHelp(false);
   const runIdx = args.findIndex((a) => a === "run");
   if (runIdx < 0) return args;
 
@@ -57,6 +84,13 @@ export function preprocessCliArgsForRun(args: string[]): string[] {
     const token = afterRun[i]!;
     if (token === "--") {
       throw new RunDoubleDashError();
+    }
+    if (token === "--help" || token === "-h" || token.startsWith("--help=")) {
+      setRunHelp(true);
+      continue;
+    }
+    if (token === "-a" || token === "--app" || token.startsWith("--app=")) {
+      throw new RunAppFlagError();
     }
 
     if (token.startsWith("--")) {

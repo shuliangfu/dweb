@@ -16,8 +16,14 @@ and in `console/config` (`plugins` / `middlewares`). Both take effect on
 `dweb-cli run`. Do not call `start()` in the entry; the CLI starts the app.
 
 ```bash
-# list commands
+# list names
 deno task run:list
+
+# usage from each command's ctx reads; does not run the command
+deno run -A ../../../src/cli.ts run --help
+deno run -A ../../../src/cli.ts run hello/world -h
+
+# one console app; -a/--app is rejected
 
 # no directory middleware (hello/world and hello/world2 live at routes/hello.ts)
 deno task run:hello
@@ -115,11 +121,11 @@ the command line.
 # values already on the command line; no prompt
 deno task run:ctx:args
 # or ask for the missing ones:
-# deno run -A ../../../src/cli.ts run ctx/args -a console
+# deno run -A ../../../src/cli.ts run ctx/args
 
 deno task run:ctx:fields
 deno task run:ctx:hooks
-# exit 2: deno run -A ../../../src/cli.ts run ctx/hooks --fail -a console
+# exit 2: deno run -A ../../../src/cli.ts run ctx/hooks --fail
 
 deno task run:ctx:ask       # terminal only
 deno task run:ctx:print

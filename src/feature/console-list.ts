@@ -15,6 +15,8 @@ export interface ConsoleListedCommand {
   action: string;
   /** 来自 meta.description 或 meta.actions[action].description */
   description?: string;
+  /** 路由源文件绝对路径，供 --help 读取 ctx 参数 */
+  sourcePath?: string;
 }
 
 const SKIP_EXPORTS = new Set([
@@ -108,6 +110,7 @@ export async function listConsoleCommands(
         action,
         description: meta?.actions?.[action]?.description ??
           (namedActions.length === 1 ? meta?.description : undefined),
+        sourcePath: filePath,
       });
     }
 
@@ -124,6 +127,7 @@ export async function listConsoleCommands(
           description: meta?.description ??
             meta?.actions?.run?.description ??
             meta?.actions?.default?.description,
+          sourcePath: filePath,
         });
       }
     }

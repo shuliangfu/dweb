@@ -188,13 +188,6 @@ export function createCLI(version: string): Command {
   const runCmd = cli.command("run", $tr("cliDesc.run"));
   runCmd
     .option({
-      name: "app",
-      alias: "a",
-      description: $tr("cliDesc.appOptionalRun"),
-      type: "string",
-      requiresValue: true,
-    })
-    .option({
       name: "list",
       alias: "l",
       description: $tr("cliDesc.runList"),

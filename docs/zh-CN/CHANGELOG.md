@@ -20,6 +20,18 @@
   `console/routes`），以及当前 App 上已经激活的插件命令。未传
   `{ keepAlive: true, signal }` 时，`keepAlive()` 抛出 `ConsoleKeepAliveError`。
   找不到路由时抛出 `ConsoleRouteNotFoundError`。
+- **`dweb-cli run --help`**：`-h` 或 `--help` 打印 console 命令用法，不执行命令。
+  不写路由时列出全部命令；写了路由时列出该命令或该模块。参数来自动作函数里的
+  `ctx.arg`、`ctx.option`、`ctx.flag`、`ctx.inputArg`、`ctx.inputOption`、
+  `ctx.confirmFlag`、`ctx.args`、`ctx.options` 字面量读取，以及函数正上方注释里的
+  `--name`。`input`、`confirm`、`inputPassword` 列在交互里。`--list` 仍是短列表。
+
+### 移除
+
+- **`dweb-cli run -a`/`--app`**：这个参数会被拒绝（退出码 2），也不会传给命令。
+  `run` 始终使用项目里的那一个 console 应用：单应用用项目根，多应用用名为
+  `console` 的目录。`dev`、`build`、`start`、`preview`、`generate`、`test`
+  仍接受 `-a`/`--app`。
 
 ## [3.18.1] - 2026-12-31
 

@@ -86,7 +86,7 @@ export async function world() {}
     expect(ac.signal.aborted).toBe(true);
   });
 
-  it("多应用：默认解析到 console/；-a web 指向无 console 配置时应能区分根", async () => {
+  it("多应用：默认解析到 console/；传入目录名时解析到该目录", async () => {
     await ensureDir(join(tmp, "web", "routes"));
     await ensureDir(join(tmp, "web", "config"));
     await ensureDir(join(tmp, "console", "routes"));

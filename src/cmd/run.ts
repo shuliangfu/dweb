@@ -6,9 +6,11 @@
  *   dweb-cli run hello:world
  *   dweb-cli run user/add admin admin@qq.com 13800138000
  *   dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
- *   dweb-cli run crond/start -a console
+ *   dweb-cli run crond/start
  *   dweb-cli run --list
  *   dweb-cli run hello --list
+ *   dweb-cli run --help
+ *   dweb-cli run hello/world -h
  *   dweb-cli run slow/job --timeout 5000
  *
  * 退出码：0 成功；1 业务/未捕获错误；2 路由未找到或参数非法；124 超时
@@ -36,6 +38,10 @@ import {
   formatConsoleCommandList,
   listConsoleCommands,
 } from "../feature/console-list.ts";
+import {
+  extractConsoleActionUsage,
+  formatConsoleCommandDetail,
+} from "../feature/console-usage.ts";
 import { loadConsoleAppEntry } from "../feature/console-app.ts";
 import {
   loadConsoleMiddlewares,
@@ -62,7 +68,9 @@ import { findProjectRoot } from "../utils/project.ts";
 import { reexecWithProjectImportMap } from "../utils/project-import-map.ts";
 import { $tr } from "../utils/i18n.ts";
 import {
+  clearRunPassthrough,
   parseTrailingCommandArgs,
+  takeRunHelp,
   takeRunPassthrough,
 } from "../utils/run-passthrough.ts";
 import { perfDump, perfMark } from "../utils/perf-trace.ts";
@@ -137,12 +145,11 @@ type ListedConsoleCommands = {
  */
 async function collectConsoleCommands(
   projectRoot: string,
-  appName: string | undefined,
   filter: string | undefined,
 ): Promise<ListedConsoleCommands> {
   let consoleRoot: string;
   try {
-    consoleRoot = await resolveConsoleRoot(projectRoot, { app: appName });
+    consoleRoot = await resolveConsoleRoot(projectRoot);
   } catch (err) {
     return {
       ok: false,
@@ -186,12 +193,11 @@ async function collectConsoleCommands(
 
 async function runList(
   projectRoot: string,
-  appName: string | undefined,
   filter: string | undefined,
 ): Promise<void> {
-  await preloadProjectEnv({ projectRoot, app: appName });
+  await preloadProjectEnv({ projectRoot });
   perfMark("list_env_loaded");
-  const listed = await collectConsoleCommands(projectRoot, appName, filter);
+  const listed = await collectConsoleCommands(projectRoot, filter);
   if (!listed.ok) {
     error(listed.message);
     exit(2);
@@ -206,6 +212,72 @@ async function runList(
   await cleanupApp(listed.app);
   perfMark("list_done");
   perfDump("cli-run-list");
+  exit(0);
+}
+
+function commandsForHelp(
+  commands: readonly ConsoleListedCommand[],
+  filter: string | undefined,
+): ConsoleListedCommand[] {
+  if (!filter) return [...commands];
+  return commands.filter((command) =>
+    command.route === filter || command.route.startsWith(`${filter}/`)
+  );
+}
+
+/**
+ * 打印命令用法后退出。不调用动作。
+ * 参数来自动作函数里的 ctx.arg / option / flag / inputArg / args / options，
+ * 以及紧挨函数的注释。读不到其它文件里的 helper。
+ */
+async function runHelp(
+  projectRoot: string,
+  filter: string | undefined,
+): Promise<void> {
+  await preloadProjectEnv({ projectRoot });
+  const listed = await collectConsoleCommands(projectRoot, undefined);
+  if (!listed.ok) {
+    error(listed.message);
+    exit(2);
+    return;
+  }
+  const commands = commandsForHelp(listed.commands, filter);
+  if (filter && commands.length === 0) {
+    error($tr("run.helpNotFound", { route: filter }));
+    const needle = filter.replace(/^\/+|\/+$/g, "");
+    const hints = listed.commands.filter((command) =>
+      command.route.includes(needle) ||
+      needle.includes(command.route.split("/")[0]!)
+    ).slice(0, 5);
+    if (hints.length > 0) {
+      info($tr("run.didYouMean"));
+      for (const hint of hints) console.log(`  ${hint.route}`);
+    } else {
+      info($tr("run.hintList"));
+    }
+    await cleanupApp(listed.app);
+    exit(2);
+    return;
+  }
+  info($tr("run.helpHeader"));
+  const blocks: string[] = [];
+  for (const command of commands) {
+    let usage = extractConsoleActionUsage("", command.action);
+    if (command.sourcePath) {
+      try {
+        const source = await readTextFile(command.sourcePath);
+        usage = extractConsoleActionUsage(source, command.action);
+      } catch {
+        // 源文件读不到时仍打印路由和描述。
+      }
+    }
+    blocks.push(
+      formatConsoleCommandDetail(command.route, command.description, usage),
+    );
+  }
+  if (blocks.length > 0) console.log(blocks.join("\n\n"));
+  info($tr("run.helpFooter"));
+  await cleanupApp(listed.app);
   exit(0);
 }
 
@@ -245,21 +317,30 @@ export async function main(
   args: string[],
   options: ParsedOptions,
 ): Promise<void> {
+  const wantHelp = takeRunHelp();
   const projectRoot = await findProjectRoot(cwd());
   await reexecWithProjectImportMap(projectRoot);
   perfMark("run_main_begin");
-  const appOpt = options.app;
-  const appName = typeof appOpt === "string" && appOpt.length > 0
-    ? appOpt
-    : undefined;
 
-  // 预加载应用与项目环境变量
-  await preloadProjectEnv({ projectRoot, app: appName });
+  // 预加载项目环境变量。console 目录固定，不再按 -a/--app 选择应用。
+  await preloadProjectEnv({ projectRoot });
+
+  if (wantHelp) {
+    clearRunPassthrough();
+    const routeArg = args[0];
+    await runHelp(
+      projectRoot,
+      typeof routeArg === "string" && routeArg.length > 0
+        ? routeArg
+        : undefined,
+    );
+    return;
+  }
 
   const wantList = options.list === true;
 
   if (wantList) {
-    await runList(projectRoot, appName, args[0]);
+    await runList(projectRoot, args[0]);
     return;
   }
 
@@ -270,11 +351,7 @@ export async function main(
       missingRouteAndExit();
       return;
     }
-    const listed = await collectConsoleCommands(
-      projectRoot,
-      appName,
-      undefined,
-    );
+    const listed = await collectConsoleCommands(projectRoot, undefined);
     if (!listed.ok) {
       error(listed.message);
       exit(2);
@@ -302,7 +379,7 @@ export async function main(
 
   let consoleRoot: string;
   try {
-    consoleRoot = await resolveConsoleRoot(projectRoot, { app: appName });
+    consoleRoot = await resolveConsoleRoot(projectRoot);
   } catch (err) {
     error(err instanceof Error ? err.message : String(err));
     exit(2);
