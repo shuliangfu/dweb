@@ -51,7 +51,7 @@
     "@dreamer/lifecycle": "npm:@jsr/dreamer__lifecycle@^1.1.0",
     "@dreamer/logger": "npm:@jsr/dreamer__logger@^1.1.1",
     "@dreamer/middleware": "npm:@jsr/dreamer__middleware@^1.1.0",
-    "@dreamer/middlewares": "npm:@jsr/dreamer__middlewares@^1.1.3",
+    "@dreamer/middlewares": "npm:@jsr/dreamer__middlewares@^1.1.4",
     "@dreamer/plugin": "npm:@jsr/dreamer__plugin@^1.1.1",
     "@dreamer/plugins": "npm:@jsr/dreamer__plugins@^1.3.0",
     "@dreamer/render": "npm:@jsr/dreamer__render@^1.5.7",

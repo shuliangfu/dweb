@@ -20,11 +20,29 @@
   `console/routes`），以及当前 App 上已经激活的插件命令。未传
   `{ keepAlive: true, signal }` 时，`keepAlive()` 抛出 `ConsoleKeepAliveError`。
   找不到路由时抛出 `ConsoleRouteNotFoundError`。
-- **`dweb-cli run --help`**：`-h` 或 `--help` 打印 console 命令用法，不执行命令。
+- **`dweb-cli run --help`**：`-h` 或 `--help` 打印 console
+  命令用法，不执行命令。
   不写路由时列出全部命令；写了路由时列出该命令或该模块。参数来自动作函数里的
   `ctx.arg`、`ctx.option`、`ctx.flag`、`ctx.inputArg`、`ctx.inputOption`、
-  `ctx.confirmFlag`、`ctx.args`、`ctx.options` 字面量读取，以及函数正上方注释里的
-  `--name`。`input`、`confirm`、`inputPassword` 列在交互里。`--list` 仍是短列表。
+  `ctx.confirmFlag`、`ctx.args`、`ctx.options`
+  字面量读取，以及函数正上方注释里的
+  `--name`。`input`、`confirm`、`inputPassword` 列在交互里。`--list`
+  仍是短列表。
+
+### 变更
+
+- **限流跳过静态资源**：客户端包（`/_client.js`、`/_client/*`、带哈希和不带哈希的
+  JS chunk）、`/assets`、静态插件的其它前缀，以及常见静态扩展名（图片、字体、
+  css、wasm 等）不占用 60 秒 100 次的额度。`/health` 不计数。HTML 文档、
+  `/__data`、`/__version` 和 `/api` 仍计数。`skip` 可以再跳过其它路径。前缀写成
+  `/` 或 `/*` 时不会把页面一并跳过。
+- **带哈希的 JS/CSS 复用压缩结果**：内容哈希的 `.js` / `.css` 第一次 gzip （开启
+  brotli 时也包括 br）之后，后续请求直接用这份字节。HTML 和 `/__data`
+  仍然每次压缩，不缓存。
+- **安全响应头不再做无谓拷贝**：响应里该有的安全头已经齐，并且不需要补 HSTS
+  时，原响应保持不动。
+- **`@dreamer/middlewares` `^1.1.4`**：限流内存表使用库的默认上限（`maxKeys`
+  10000）。
 
 ### 移除
 

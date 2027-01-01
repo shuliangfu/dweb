@@ -302,6 +302,73 @@ describe("中间件系统 (middleware.ts)", () => {
       );
     });
 
+    it("安全头已经齐时不克隆响应", async () => {
+      const middleware = createSecurityHeadersMiddleware({}, false);
+      const original = new Response("ok", {
+        headers: {
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Permissions-Policy":
+            "camera=(), microphone=(), geolocation=(), payment=()",
+          "X-Frame-Options": "SAMEORIGIN",
+        },
+      });
+      const ctx = {
+        response: undefined as Response | undefined,
+        url: new URL("http://127.0.0.1/"),
+        headers: new Headers(),
+      };
+      await middleware(ctx as never, async () => {
+        ctx.response = original;
+      });
+      expect(ctx.response).toBe(original);
+    });
+
+    it("HTTPS 且缺少 HSTS 时仍写入，头已包含 HSTS 时不克隆", async () => {
+      const middleware = createSecurityHeadersMiddleware({}, false);
+      const missing = new Response("ok", {
+        headers: {
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Permissions-Policy":
+            "camera=(), microphone=(), geolocation=(), payment=()",
+          "X-Frame-Options": "SAMEORIGIN",
+        },
+      });
+      const ctx = {
+        response: undefined as Response | undefined,
+        url: new URL("https://example.com/"),
+        headers: new Headers(),
+      };
+      await middleware(ctx as never, async () => {
+        ctx.response = missing;
+      });
+      expect(ctx.response).not.toBe(missing);
+      expect(ctx.response?.headers.get("Strict-Transport-Security")).toBe(
+        "max-age=15552000; includeSubDomains",
+      );
+
+      const present = new Response("ok", {
+        headers: {
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Permissions-Policy":
+            "camera=(), microphone=(), geolocation=(), payment=()",
+          "X-Frame-Options": "SAMEORIGIN",
+          "Strict-Transport-Security": "max-age=15552000; includeSubDomains",
+        },
+      });
+      const again = {
+        response: undefined as Response | undefined,
+        url: new URL("https://example.com/"),
+        headers: new Headers(),
+      };
+      await middleware(again as never, async () => {
+        again.response = present;
+      });
+      expect(again.response).toBe(present);
+    });
+
     it("可配置 CSP 时应写入 Content-Security-Policy", async () => {
       const middleware = createSecurityHeadersMiddleware({
         securityHeaders: {

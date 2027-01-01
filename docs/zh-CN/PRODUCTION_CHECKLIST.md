@@ -93,7 +93,7 @@ export default {
 | `csrf`            | session 开启则开  | `csrf: false` 可关；double-submit cookie |
 | `cookie.secret`   | 生产 session 必填 | ≥32 字符；用于签名 session Cookie        |
 | `compression`     | **非 dev 默认开** | 响应 gzip/br；`false` 可关               |
-| `rateLimit`       | **非 dev 默认开** | 简易限流；`false` 可关                   |
+| `rateLimit`       | **非 dev 默认开** | 简易限流；静态资源与 `/health` 不计数    |
 | `upload`          | 关（opt-in）      | `@dreamer/upload@^2`；默认 requireAuth   |
 | `metrics`         | 关                | Prometheus 风格 `/metrics`               |
 | `session`         | 关                | 启用后 ctx.session 可用                  |

@@ -355,32 +355,40 @@ export function createSecurityHeadersMiddleware(
     .filter(([, value]) => value.length > 0);
   const hstsDisabled =
     security.headers?.["Strict-Transport-Security"] === false;
+  const hstsValue = "max-age=15552000; includeSubDomains";
   return async (ctx: HttpContext, next: () => Promise<void>): Promise<void> => {
     await next();
     if (!ctx.response) return;
-    const headers = new Headers(ctx.response.headers);
-    for (const [key, value] of defaultHeaderList) {
-      if (!headers.has(key)) {
-        headers.set(key, value);
+    const current = ctx.response.headers;
+    let missing = false;
+    for (const [key] of defaultHeaderList) {
+      if (!current.has(key)) {
+        missing = true;
+        break;
       }
     }
     // 生产 HTTPS 默认 HSTS（纯 HTTP 本地开发不会写入，避免破坏）。
+    let needHsts = false;
     if (
       !isRuntimeDev &&
       !hstsDisabled &&
-      !headers.has("Strict-Transport-Security")
+      !current.has("Strict-Transport-Security")
     ) {
       const forwardedProto = ctx.headers?.get("x-forwarded-proto")
         ?.split(",")[0]?.trim().toLowerCase();
       const https = ctx.url?.protocol === "https:" ||
         (config.trustProxy === true && forwardedProto === "https");
-      if (https) {
-        headers.set(
-          "Strict-Transport-Security",
-          "max-age=15552000; includeSubDomains",
-        );
+      needHsts = https;
+    }
+    // 头已经齐时不要再拷贝 Response。Fetch 的 headers 不可变，缺头时仍须克隆。
+    if (!missing && !needHsts) return;
+    const headers = new Headers(current);
+    if (missing) {
+      for (const [key, value] of defaultHeaderList) {
+        if (!headers.has(key)) headers.set(key, value);
       }
     }
+    if (needHsts) headers.set("Strict-Transport-Security", hstsValue);
     ctx.response = new Response(ctx.response.body, {
       status: ctx.response.status,
       statusText: ctx.response.statusText,

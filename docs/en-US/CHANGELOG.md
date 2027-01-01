@@ -30,15 +30,33 @@ and this project adheres to
   `ctx.arg`, `ctx.option`, `ctx.flag`, `ctx.inputArg`, `ctx.inputOption`,
   `ctx.confirmFlag`, `ctx.args`, and `ctx.options` reads in the action, plus
   `--name` written in the comment directly above it. Interactive `input`,
-  `confirm`, and `inputPassword` calls are listed as prompts. `--list` stays
-  the short name-and-description list.
+  `confirm`, and `inputPassword` calls are listed as prompts. `--list` stays the
+  short name-and-description list.
+
+### Changed
+
+- **Rate limit skips static assets**: client bundles (`/_client.js`,
+  `/_client/*`, hashed and unhashed JS chunks), `/assets`, other static-plugin
+  prefixes, and common asset extensions (images, fonts, css, wasm, and so on) do
+  not consume the 60s/100 budget. `/health` does not count. HTML documents,
+  `/__data`, `/__version`, and `/api` still do. `skip` can exempt more paths. A
+  static prefix of `/` or `/*` does not exempt pages.
+- **Hashed JS/CSS compression is reused**: the first gzip (or brotli, when
+  enabled) of a content-hashed `.js` / `.css` file is kept and served on later
+  requests. HTML and `/__data` are still compressed per request and are not
+  stored.
+- **Security headers skip a no-op copy**: when the response already has every
+  configured security header, and HSTS does not need to be added, the response
+  is left as it is.
+- **`@dreamer/middlewares` `^1.1.4`**: the rate-limit store uses the library
+  default cap (`maxKeys` 10000).
 
 ### Removed
 
 - **`dweb-cli run -a`/`--app`**: the flag is rejected (exit 2) and is not passed
   to the command. `run` always uses the one console app: the project root for a
-  single app, or the `console` directory in a multi-app project. `dev`,
-  `build`, `start`, `preview`, `generate`, and `test` still accept `-a`/`--app`.
+  single app, or the `console` directory in a multi-app project. `dev`, `build`,
+  `start`, `preview`, `generate`, and `test` still accept `-a`/`--app`.
 
 ## [3.18.1] - 2026-12-31
 

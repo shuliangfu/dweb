@@ -591,8 +591,8 @@ standard output.
 Routes come from the project's console app (`src/console/routes`, or
 `console/routes` when the project has no `src/` directory). Plugins already
 active on this App contribute their console commands. Pass `projectRoot` when
-the working directory is not the project root. `signal`, `cwd`, and
-`keepAlive` are the other fields on the optional input object.
+the working directory is not the project root. `signal`, `cwd`, and `keepAlive`
+are the other fields on the optional input object.
 
 `keepAlive()` throws an error named `ConsoleKeepAliveError` unless the call
 passes `{ keepAlive: true, signal }`. A missing route throws
@@ -2190,7 +2190,7 @@ manual reload.
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `AppConfig`         | App config interface                                                                                                         |
 | `AppKind`           | App kind union ("web" \| "api" \| "console")                                                                                 |
-| `IApp`              | App interface. `app.console.run` runs a console route in this process                                                       |
+| `IApp`              | App interface. `app.console.run` runs a console route in this process                                                        |
 | `AppPlugin`         | Plugin type                                                                                                                  |
 | `AppMiddleware`     | Middleware type                                                                                                              |
 | `AppStage`          | Lifecycle stage                                                                                                              |
@@ -2213,24 +2213,24 @@ manual reload.
 
 Use via `dweb-cli` or `deno task`:
 
-| Command          | Description                                                                                                                 | Common options                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init [appName]` | Create project                                                                                                              | `--beta` use beta deps                                                                                                                                                        |
-| `dev`            | Start dev server                                                                                                            | `-a, --app` app name (multi-app)                                                                                                                                              |
-| `build`          | Build for production                                                                                                        | `-a, --app` app name                                                                                                                                                          |
-| `start`          | Start production                                                                                                            | `-a, --app` app name                                                                                                                                                          |
-| `preview`        | Preview build                                                                                                               | `-p, --port` port; `-a, --app` app                                                                                                                                            |
-| `run [route]`    | Run a console command. `hello:world` matches `hello/world`. No route opens an arrow-key menu on a TTY and exits 2 otherwise | `-l, --list [module]`; `-h, --help` (usage from `ctx` reads; does not run the command); `--timeout <ms>` (exit 124). `-a`/`--app` is rejected. A bare `--` is rejected. Command flags follow the route                                                      |
-| `generate (g)`   | Code generation                                                                                                             | `-t, --type` type; `-n, --name` name; `-a, --app` app                                                                                                                         |
-| `test`           | Run tests (host launcher; write cases with `@dreamer/test`)                                                                 | `-a/--app`; `--unit` / `--integration` / `--e2e`; `-f/--filter`; `--coverage`; `--runtime deno\|bun\|node`; `--report` (Deno and Bun); `--report-dir`; `--verbose`; path args |
-| `lint`           | Lint                                                                                                                        | -                                                                                                                                                                             |
-| `fmt`            | Format                                                                                                                      | -                                                                                                                                                                             |
-| `clean`          | Clean build output                                                                                                          | -                                                                                                                                                                             |
-| `update`         | Update deps & lockfile                                                                                                      | `--latest`, `--interactive`                                                                                                                                                   |
-| `db migrate (m)` | Database migration                                                                                                          | `-a, --action` up/down; `-n, --name`                                                                                                                                          |
-| `db seed`        | Database seed                                                                                                               | -                                                                                                                                                                             |
-| `db status`      | Database status                                                                                                             | -                                                                                                                                                                             |
-| `upgrade`        | Upgrade dweb deps                                                                                                           | `--beta` use beta                                                                                                                                                             |
+| Command          | Description                                                                                                                 | Common options                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `init [appName]` | Create project                                                                                                              | `--beta` use beta deps                                                                                                                                                                                 |
+| `dev`            | Start dev server                                                                                                            | `-a, --app` app name (multi-app)                                                                                                                                                                       |
+| `build`          | Build for production                                                                                                        | `-a, --app` app name                                                                                                                                                                                   |
+| `start`          | Start production                                                                                                            | `-a, --app` app name                                                                                                                                                                                   |
+| `preview`        | Preview build                                                                                                               | `-p, --port` port; `-a, --app` app                                                                                                                                                                     |
+| `run [route]`    | Run a console command. `hello:world` matches `hello/world`. No route opens an arrow-key menu on a TTY and exits 2 otherwise | `-l, --list [module]`; `-h, --help` (usage from `ctx` reads; does not run the command); `--timeout <ms>` (exit 124). `-a`/`--app` is rejected. A bare `--` is rejected. Command flags follow the route |
+| `generate (g)`   | Code generation                                                                                                             | `-t, --type` type; `-n, --name` name; `-a, --app` app                                                                                                                                                  |
+| `test`           | Run tests (host launcher; write cases with `@dreamer/test`)                                                                 | `-a/--app`; `--unit` / `--integration` / `--e2e`; `-f/--filter`; `--coverage`; `--runtime deno\|bun\|node`; `--report` (Deno and Bun); `--report-dir`; `--verbose`; path args                          |
+| `lint`           | Lint                                                                                                                        | -                                                                                                                                                                                                      |
+| `fmt`            | Format                                                                                                                      | -                                                                                                                                                                                                      |
+| `clean`          | Clean build output                                                                                                          | -                                                                                                                                                                                                      |
+| `update`         | Update deps & lockfile                                                                                                      | `--latest`, `--interactive`                                                                                                                                                                            |
+| `db migrate (m)` | Database migration                                                                                                          | `-a, --action` up/down; `-n, --name`                                                                                                                                                                   |
+| `db seed`        | Database seed                                                                                                               | -                                                                                                                                                                                                      |
+| `db status`      | Database status                                                                                                             | -                                                                                                                                                                                                      |
+| `upgrade`        | Upgrade dweb deps                                                                                                           | `--beta` use beta                                                                                                                                                                                      |
 
 **generate types**: `route (r)`, `api (a)`, `model (m)`, `service (s)`,
 `console (c)`.
@@ -2238,11 +2238,10 @@ Use via `dweb-cli` or `deno task`:
 **`dweb-cli run`**: put arguments after the route, for example
 `dweb-cli run user/add --username admin`. Short flags such as `-f` are boolean.
 `dweb-cli run --help` lists every command. `dweb-cli run hello/world -h` prints
-the parameters that command reads from `ctx` and does not run it.
-There is one console app. `-a`/`--app` is rejected and does not select a
-directory.
-From a page `load` or an API handler, call `ctx.app.console.run` instead of
-starting the CLI.
+the parameters that command reads from `ctx` and does not run it. There is one
+console app. `-a`/`--app` is rejected and does not select a directory. From a
+page `load` or an API handler, call `ctx.app.console.run` instead of starting
+the CLI.
 
 **`dweb-cli test`**: `--filter` and `--coverage` work on Deno, Bun, and Node. On
 Node, `--filter` maps to `--test-name-pattern` and `--coverage` maps to
@@ -2376,6 +2375,13 @@ not locks.
   passed.
 - **`dweb-cli run --help`**: lists command usage from `ctx` reads. `-h` on one
   route does not run that command.
+
+### Changed
+
+- **Rate limit skips static assets** and `/health`. HTML, `/__data`, and `/api`
+  still count.
+- **Hashed JS/CSS** reuse compressed bytes. Security headers are not copied when
+  they are already present. `@dreamer/middlewares` is `^1.1.4`.
 
 ### Removed
 

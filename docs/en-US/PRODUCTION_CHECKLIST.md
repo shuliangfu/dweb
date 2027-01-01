@@ -90,16 +90,16 @@ export default {
 
 ## Config quick reference
 
-| Key               | Default                     | Notes                                          |
-| ----------------- | --------------------------- | ---------------------------------------------- |
-| `securityHeaders` | **on outside dev**          | nosniff / frame / referrer; CSP still explicit |
-| `cors`            | off                         | `@dreamer/middlewares` cors                    |
-| `compression`     | **on outside dev**          | gzip / optional brotli; `false` disables       |
-| `rateLimit`       | **on outside dev**          | simple in-memory limit; `false` disables       |
-| `metrics`         | off                         | Prometheus-style `/metrics`                    |
-| `csrf`            | on with session             | `csrf: false` to opt out                       |
-| `cookie.secret`   | required w/ session in prod | ≥32 chars; signs the session cookie            |
-| `session`         | off                         | enables `ctx.session`                          |
+| Key               | Default                     | Notes                                                        |
+| ----------------- | --------------------------- | ------------------------------------------------------------ |
+| `securityHeaders` | **on outside dev**          | nosniff / frame / referrer; CSP still explicit               |
+| `cors`            | off                         | `@dreamer/middlewares` cors                                  |
+| `compression`     | **on outside dev**          | gzip / optional brotli; `false` disables                     |
+| `rateLimit`       | **on outside dev**          | in-memory limit; static assets and `/health` are not counted |
+| `metrics`         | off                         | Prometheus-style `/metrics`                                  |
+| `csrf`            | on with session             | `csrf: false` to opt out                                     |
+| `cookie.secret`   | required w/ session in prod | ≥32 chars; signs the session cookie                          |
+| `session`         | off                         | enables `ctx.session`                                        |
 
 See also [SECURITY](./SECURITY.md) and
 [OPTIMIZATION_ANALYSIS.md](./OPTIMIZATION_ANALYSIS.md).

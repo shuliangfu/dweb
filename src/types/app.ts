@@ -534,6 +534,8 @@ export interface AppConfig extends Record<string, unknown> {
    * - 非 dev：**默认开启**（库默认 windowMs=60_000 / max=100）
    * - `false`：显式关闭（逃生）
    * - `true`/对象：显式开启或透传 `RateLimitOptions`
+   * 静态资源（客户端包、`/assets`、静态插件前缀、常见静态扩展名）和 `/health` 不计数。
+   * HTML、`/__data`、`/__version` 与 `/api` 仍计数。`skip` 只能再多跳过，不能把静态资源算回去。
    * 默认不信任转发头（见 `trustProxy`）；未拿到真实远端地址时键为 `unknown`。
    */
   rateLimit?: boolean | (RateLimitOptions & { trustProxy?: boolean });
