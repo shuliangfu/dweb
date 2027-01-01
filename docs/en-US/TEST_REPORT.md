@@ -4,16 +4,27 @@
 
 ## 📋 Test Overview
 
-| Item             | Value                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Framework        | 3.18.1                                                                                                                                                             |
-| Test framework   | @dreamer/test@^1.2.6                                                                                                                                               |
-| Test date        | 2026-12-31 (Asia/Shanghai)                                                                                                                                         |
-| Test environment | Official GitHub Actions CI for this release is recorded in the v3.18.1 section below. Local full-suite counts were not re-run and stay in the historical sections. |
+| Item             | Value                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| Framework        | 3.19.0                                                                                           |
+| Test framework   | @dreamer/test@^1.2.6                                                                             |
+| Test date        | 2027-01-01 (Asia/Shanghai)                                                                       |
+| Test environment | Local Deno, Bun, and Node full suites, then GitHub Actions CI on `dev`. See the v3.19.0 section. |
 
 ---
 
 ## 📊 Test Results
+
+### v3.19.0 release check (2027-01-01)
+
+Local suites ran on the 3.19.0 working tree before the version-only commit, with
+`@dreamer/middlewares@1.1.4` installed. Deno `deno test -A --no-check tests/`:
+1705 passed, 0 failed, 10 ignored. Bun `--max-concurrency=1`: unit 1337 tests
+across 124 files, integration 23 tests across 18 files, and 16 e2e files, all
+exited 0. Node: 124 unit files, 18 integration files, and 16 e2e files, all
+passed. GitHub Actions CI on `dev` was green in all 9 jobs for `f4af6c44`
+(https://github.com/shuliangfu/dweb/actions/runs/53094106449) and for `102efc3d`
+(https://github.com/shuliangfu/dweb/actions/runs/53094805765).
 
 ### v3.18.1 release check (2026-12-31)
 

@@ -49,6 +49,8 @@ export type {
   AppStage,
   ConsoleAppConfig,
   ConsolePluginConfig,
+  ConsoleRunInput,
+  ContextConsole,
   DatabaseAppConfig,
   IApp,
   SocketConfig,

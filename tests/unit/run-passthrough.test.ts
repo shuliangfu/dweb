@@ -5,9 +5,12 @@
 import "../setup.ts";
 import { describe, expect, it } from "@dreamer/test";
 import {
+  clearRunPassthrough,
   parseTrailingCommandArgs,
   preprocessCliArgsForRun,
+  RunAppFlagError,
   RunDoubleDashError,
+  takeRunHelp,
   takeRunPassthrough,
 } from "../../src/utils/run-passthrough.ts";
 
@@ -17,8 +20,8 @@ describe("run-passthrough", () => {
       preprocessCliArgsForRun([
         "run",
         "hello/world",
-        "-a",
-        "console",
+        "--timeout",
+        "5000",
         "--",
         "--force",
         "x",
@@ -63,16 +66,14 @@ describe("run-passthrough", () => {
       "admin@qq.com",
       "--phone",
       "13800138000",
-      "-a",
-      "console",
+      "--list",
       "--timeout",
       "5000",
     ]);
     expect(cleaned).toEqual([
       "run",
       "user/add",
-      "-a",
-      "console",
+      "--list",
       "--timeout",
       "5000",
     ]);
@@ -84,6 +85,54 @@ describe("run-passthrough", () => {
       "--phone",
       "13800138000",
     ]);
+  });
+
+  it("-a 与 --app 直接拒绝，不进入命令参数", () => {
+    clearRunPassthrough();
+    expect(() =>
+      preprocessCliArgsForRun(["run", "hello/world", "-a", "console"])
+    ).toThrow(RunAppFlagError);
+    expect(takeRunPassthrough()).toEqual([]);
+
+    expect(() => preprocessCliArgsForRun(["run", "--app", "console", "--list"]))
+      .toThrow(RunAppFlagError);
+
+    expect(() =>
+      preprocessCliArgsForRun([
+        "run",
+        "hello/world",
+        "--app=jobs",
+        "--force",
+      ])
+    ).toThrow(RunAppFlagError);
+    expect(takeRunPassthrough()).toEqual([]);
+
+    expect(preprocessCliArgsForRun(["dev", "-a", "frontend"])).toEqual([
+      "dev",
+      "-a",
+      "frontend",
+    ]);
+  });
+
+  it("-h 与 --help 不留给解析器，也不进入命令参数", () => {
+    const cleaned = preprocessCliArgsForRun([
+      "run",
+      "admin/create",
+      "-h",
+      "--username",
+      "ada",
+    ]);
+    expect(cleaned).toEqual(["run", "admin/create"]);
+    expect(takeRunHelp()).toBe(true);
+    expect(takeRunPassthrough()).toEqual(["--username", "ada"]);
+
+    const all = preprocessCliArgsForRun(["run", "--help"]);
+    expect(all).toEqual(["run"]);
+    expect(takeRunHelp()).toBe(true);
+
+    const other = preprocessCliArgsForRun(["dev", "--help"]);
+    expect(other).toEqual(["dev", "--help"]);
+    expect(takeRunHelp()).toBe(false);
   });
 
   it("parseTrailingCommandArgs 应解析命名选项与位置参数", () => {

@@ -46,6 +46,7 @@ import {
   type AppStage,
   type AppStartOptions,
   type ConsoleAppMiddleware,
+  type ContextConsole,
   type IApp,
   isSocketIOAdapter,
 } from "../types/app.ts";
@@ -61,6 +62,7 @@ import {
 } from "../utils/path.ts";
 import { parseRoutePath } from "../utils/route.ts";
 import {
+  createContextConsole,
   createLoadContext,
   createServerResponse,
   queryRecordFromSearch,
@@ -236,6 +238,8 @@ export class App extends EventEmitter implements IApp {
   readonly version: string;
   /** 服务容器 */
   readonly container: ServiceContainer;
+  /** 进程内 console 命令。页面和 API 用 `ctx.app.console.run`。 */
+  readonly console: ContextConsole;
   /** 信号处理器（用于优雅关闭） */
   private signalHandlers: Map<string, SignalHandler> = new Map();
   /** 生命周期监听器（用于清理） */
@@ -338,6 +342,7 @@ export class App extends EventEmitter implements IApp {
 
     // 将 App 实例注册到容器中（便于其他服务获取）
     this.container.registerSingleton("app", () => this);
+    this.console = createContextConsole(this);
 
     // 异步初始化配置和服务，保存 Promise 以便 start() 等待
     this._initPromise = this._initializeConfig(config).catch((error) => {

@@ -41,14 +41,18 @@ and [PRODUCTION_CHECKLIST](./PRODUCTION_CHECKLIST.md) for configuration details.
   `resolveSafePath`, `@dreamer/middlewares` `staticFiles`, and
   `@dreamer/plugins/static`. Directory listing names and the title path are
   HTML-escaped.
-- **Rate limiting and client IP**: Forwarded headers (`X-Forwarded-For`,
-  `X-Real-IP`, `cf-connecting-ip`) are not trusted by default, and the Host
-  header is never used as a client IP. Set `trustProxy: true` (or
-  `rateLimit: { trustProxy: true }`) only behind a proxy that strips spoofed
-  forwarded headers. The real remote address is recorded by runtime `serve()`
-  (when using a `@dreamer/runtime-adapter` that includes this). Until that
-  adapter is upgraded, the rate-limit key is `unknown` when `trustProxy` is
-  false (shared bucket rather than a spoofable IP).
+- **Rate limiting and client IP**: Static assets do not consume the limit. That
+  includes `/_client.js`, `/_client/*`, hashed JS/CSS, `/assets`, other
+  static-plugin prefixes, and common asset extensions. `/health` does not count
+  either. HTML, `/__data`, `/__version`, and `/api` still do, so a page full of
+  scripts cannot 429 the document or the API. Forwarded headers
+  (`X-Forwarded-For`, `X-Real-IP`, `cf-connecting-ip`) are not trusted by
+  default, and the Host header is never used as a client IP. Set
+  `trustProxy: true` (or `rateLimit: { trustProxy: true }`) only behind a proxy
+  that strips spoofed forwarded headers. The real remote address is recorded by
+  runtime `serve()` (when using a `@dreamer/runtime-adapter` that includes
+  this). Until that adapter is upgraded, the rate-limit key is `unknown` when
+  `trustProxy` is false (shared bucket rather than a spoofable IP).
 - **HTTP2Shell / inbound Brotli**: The framework never decompresses request
   bodies with Brotli. Requests whose `Content-Encoding` includes `br` are
   rejected with 415 unless you set `allowBrotliRequestEncoding: true`. Response

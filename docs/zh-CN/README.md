@@ -7,7 +7,7 @@
 
 [![JSR](https://jsr.io/badges/@dreamer/dweb)](https://jsr.io/@dreamer/dweb)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](../../LICENSE)
-[![Tests](https://img.shields.io/badge/tests-1546%20passed-brightgreen)](./TEST_REPORT.md)
+[![Tests](https://img.shields.io/badge/Deno-1705%20passed-brightgreen)](./TEST_REPORT.md)
 
 ---
 
@@ -428,9 +428,11 @@ dweb-cli run                  # 交互终端弹出方向键菜单；管道则退
 dweb-cli run hello/world
 dweb-cli run hello:world      # 与 hello/world 同一条路由
 dweb-cli run --list
+dweb-cli run --help                 # 全部命令和参数
+dweb-cli run hello/world -h         # 单条命令的用法，不执行
 dweb-cli run user/add admin admin@qq.com 13800138000
 dweb-cli run user/add --username admin --email admin@qq.com --phone 13800138000
-dweb-cli run crond/start -a console   # 多应用
+dweb-cli run crond/start          # 只有一个 console 应用；-a/--app 会被拒绝
 dweb-cli run slow/job --timeout 5000  # 超时控制（超时退出码 124）
 dweb-cli generate -t console -n user/seed
 ```
@@ -540,6 +542,40 @@ export async function serve(ctx: ConsoleContext): Promise<void> {
   await ctx.keepAlive();
 }
 ```
+
+### 在 Web 或 API 里执行
+
+`IApp` 上有 `console`。页面 `load(ctx)` 和文件路由 API 在当前进程执行同一套
+console 路由，不必再拉起 `dweb-cli run`。
+
+```ts
+import type { ApiContext, LoadContext } from "@dreamer/dweb";
+
+export async function POST(ctx: ApiContext): Promise<Response> {
+  const code = await ctx.app.console.run("hello/world");
+  return ctx.res.json({ code });
+}
+
+export async function load(ctx: LoadContext) {
+  await ctx.app.console.run("hello/world", {
+    args: ["Ada"],
+    options: { force: true },
+  });
+  await ctx.app.console.run("hello/world", ["Ada", "--force"]);
+  return { ok: true };
+}
+```
+
+`hello/world` 与 `hello:world` 是同一条路由。命令使用当前 App 的 container，
+不另起进程，结束后也不停止 Web 或 API。返回值是退出码（动作返回有限数字时用该
+数字，否则为 `0`）。打印写到本进程的标准输出。
+
+路由来自项目里的 console 应用（有 `src/` 时是 `src/console/routes`，否则是
+`console/routes`）。当前 App 上已经激活的插件命令也会参与解析。工作目录不是
+项目根时传入 `projectRoot`。可选对象上还有 `signal`、`cwd` 和 `keepAlive`。
+
+未传 `{ keepAlive: true, signal }` 时，命令里的 `keepAlive()` 抛出名为
+`ConsoleKeepAliveError` 的错误。找不到路由时抛出 `ConsoleRouteNotFoundError`。
 
 **询问**
 
@@ -2184,7 +2220,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `AppConfig`         | 应用配置接口                                                                                                |
 | `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                                                           |
-| `IApp`              | App 类接口                                                                                                  |
+| `IApp`              | App 类接口。`app.console.run` 在当前进程执行一条 console 路由                                               |
 | `AppPlugin`         | 插件类型                                                                                                    |
 | `AppMiddleware`     | 中间件类型                                                                                                  |
 | `AppStage`          | 生命周期阶段                                                                                                |
@@ -2192,6 +2228,8 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `Next`              | 中间件 next 函数类型                                                                                        |
 | `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                                       |
 | `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
+| `ContextConsole`    | 挂在 `IApp` 上的进程内 console 入口（`app.console`）                                                        |
+| `ConsoleRunInput`   | `app.console.run` 的可选参数：`args`、`options`、`signal`、`cwd`、`projectRoot`、`keepAlive`                |
 | `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                                    |
 | `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                                         |
 | `LoadContext`       | 页面、布局、`_app` 的 `load(ctx)`，以及页面 `transition(ctx)`                                               |
@@ -2205,30 +2243,34 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 通过 `dweb-cli` 或 `deno task` 使用：
 
-| 命令             | 说明                                                                                                  | 常用选项                                                                                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `init [appName]` | 初始化新项目                                                                                          | `--beta` 使用 beta 依赖                                                                                                                                                        |
-| `dev`            | 启动开发服务器                                                                                        | `-a, --app` 指定应用（多应用时）                                                                                                                                               |
-| `build`          | 构建生产版本                                                                                          | `-a, --app` 指定应用                                                                                                                                                           |
-| `start`          | 启动生产服务器                                                                                        | `-a, --app` 指定应用                                                                                                                                                           |
-| `preview`        | 预览构建结果                                                                                          | `-p, --port` 端口；`-a, --app` 应用                                                                                                                                            |
-| `run [route]`    | 运行控制台命令。`hello:world` 与 `hello/world` 相同。不写路由时，交互终端弹出方向键菜单，否则退出码 2 | `-a, --app`；`-l, --list [模块]`；`--timeout <毫秒>`（退出码 124）。裸 `--` 会被拒绝。命令自己的选项写在路由后面                                                               |
-| `generate (g)`   | 代码生成                                                                                              | `-t, --type` 类型；`-n, --name` 名称；`-a, --app` 应用                                                                                                                         |
-| `test`           | 运行测试（产品级启动器；用例使用 @dreamer/test 编写）                                                 | `-a, --app`；`--unit` / `--integration` / `--e2e`；`-f, --filter`；`--coverage`；`--runtime deno\|bun\|node`；`--report`（Deno 与 Bun）；`--report-dir`；`--verbose`；路径参数 |
-| `lint`           | 代码检查                                                                                              | -                                                                                                                                                                              |
-| `fmt`            | 代码格式化                                                                                            | -                                                                                                                                                                              |
-| `clean`          | 清理构建产物                                                                                          | -                                                                                                                                                                              |
-| `update`         | 更新依赖与 lockfile                                                                                   | `--latest`、`--interactive`                                                                                                                                                    |
-| `db migrate (m)` | 数据库迁移                                                                                            | `-a, --action` up/down；`-n, --name` 迁移名                                                                                                                                    |
-| `db seed`        | 数据库种子                                                                                            | -                                                                                                                                                                              |
-| `db status`      | 数据库状态                                                                                            | -                                                                                                                                                                              |
-| `upgrade`        | 升级 dweb 依赖                                                                                        | `--beta` 使用 beta 版本                                                                                                                                                        |
+| 命令             | 说明                                                                                                  | 常用选项                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init [appName]` | 初始化新项目                                                                                          | `--beta` 使用 beta 依赖                                                                                                                                                               |
+| `dev`            | 启动开发服务器                                                                                        | `-a, --app` 指定应用（多应用时）                                                                                                                                                      |
+| `build`          | 构建生产版本                                                                                          | `-a, --app` 指定应用                                                                                                                                                                  |
+| `start`          | 启动生产服务器                                                                                        | `-a, --app` 指定应用                                                                                                                                                                  |
+| `preview`        | 预览构建结果                                                                                          | `-p, --port` 端口；`-a, --app` 应用                                                                                                                                                   |
+| `run [route]`    | 运行控制台命令。`hello:world` 与 `hello/world` 相同。不写路由时，交互终端弹出方向键菜单，否则退出码 2 | `-l, --list [模块]`；`-h, --help`（按命令里的 `ctx` 读取列出用法，不执行命令）；`--timeout <毫秒>`（退出码 124）。`-a`/`--app` 会被拒绝。裸 `--` 会被拒绝。命令自己的选项写在路由后面 |
+| `generate (g)`   | 代码生成                                                                                              | `-t, --type` 类型；`-n, --name` 名称；`-a, --app` 应用                                                                                                                                |
+| `test`           | 运行测试（产品级启动器；用例使用 @dreamer/test 编写）                                                 | `-a, --app`；`--unit` / `--integration` / `--e2e`；`-f, --filter`；`--coverage`；`--runtime deno\|bun\|node`；`--report`（Deno 与 Bun）；`--report-dir`；`--verbose`；路径参数        |
+| `lint`           | 代码检查                                                                                              | -                                                                                                                                                                                     |
+| `fmt`            | 代码格式化                                                                                            | -                                                                                                                                                                                     |
+| `clean`          | 清理构建产物                                                                                          | -                                                                                                                                                                                     |
+| `update`         | 更新依赖与 lockfile                                                                                   | `--latest`、`--interactive`                                                                                                                                                           |
+| `db migrate (m)` | 数据库迁移                                                                                            | `-a, --action` up/down；`-n, --name` 迁移名                                                                                                                                           |
+| `db seed`        | 数据库种子                                                                                            | -                                                                                                                                                                                     |
+| `db status`      | 数据库状态                                                                                            | -                                                                                                                                                                                     |
+| `upgrade`        | 升级 dweb 依赖                                                                                        | `--beta` 使用 beta 版本                                                                                                                                                               |
 
 **generate
 支持的类型**：`route (r)`、`api (a)`、`model (m)`、`service (s)`、`console (c)`。
 
 **`dweb-cli run`**：参数直接写在路由后面，例如
 `dweb-cli run user/add --username admin`。`-f` 这类短选项只表示布尔值。
+`dweb-cli run --help` 列出全部命令。`dweb-cli run hello/world -h` 按该命令对
+`ctx` 的读取打印参数，并且不执行。 项目里只有一个 console 应用。`-a`/`--app`
+会被拒绝，也不能用来改目录。 页面 `load` 和 API 处理函数里改用
+`ctx.app.console.run`，不必再启动 CLI。
 
 **`dweb-cli test`**：`--filter` 和 `--coverage` 在 Deno、Bun、Node 上都可用。
 Node 把 `--filter` 映射为 `--test-name-pattern`，把 `--coverage` 映射为
@@ -2332,12 +2374,10 @@ localStorage 键 `dweb:app-version`。`kind: "api"` / `"console"` 不生效。�
 
 详细结果见 [TEST_REPORT.md](./TEST_REPORT.md)。
 
-**测试总结**（本机，2026-11-27，Asia/Shanghai，v3.12.0）：Deno **1546 通过**，0
-失败，10 忽略（7m2s）。Bun 与 Node 22.23.5： **1313 通过**，10 跳过，0
-失败（单测 1190 / 4 跳过，集成 23，e2e 100 / 6 跳过）。覆盖单元、e2e
-浏览器渲染与集成构建（CSR/SSR/SSG/Hybrid）。路径与配置加载测试已支持
-Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
-也已全绿。
+**测试总结**（本机，2027-01-01，Asia/Shanghai，v3.19.0）：Deno **1705 通过**，0
+失败，10 忽略。Bun：unit 1337 条（124 个文件），integration 23 条（18
+个文件），e2e 16 个文件，退出码 0。Node：unit 124、integration 18、e2e 16
+个文件全部通过。`dev` 上 `102efc3d` 的官方 GitHub Actions CI 已全绿。
 
 ---
 
@@ -2361,16 +2401,31 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.18.1] - 2026-12-31
+### [3.19.0] - 2027-01-01
+
+### 新增
+
+- **进程内 console 命令**：页面 `load` 和文件路由 API 调用
+  `ctx.app.console.run("hello/world")`。命令在当前进程里执行，使用当前 App 的
+  container，不启动 `dweb-cli`。返回值是退出码。未传
+  `{ keepAlive: true, signal }` 时，`keepAlive()` 会抛错。
+- **`dweb-cli run --help`**：按命令对 `ctx` 的读取列出用法。单条路由加 `-h`
+  只打印帮助，不执行命令。
 
 ### 变更
 
-- **构建 `clean` 默认 true**：不写 `app.build.build.clean`（以及旧的扁平
-  `app.build.clean`）时，会在插件 `onBuild` 之前清空该应用的输出目录。写成
-  `false` 才保留旧的 hashed JS 和 CSS。清完目录后，esbuild builder 仍以
-  `clean: false` 调用，`onBuild` 里刚写的 Tailwind CSS 会留下来。
-- **依赖**：`@dreamer/storage` 为 `^1.2.0`。开发依赖 `tsx` 为 `^4.23.18`。
-  `deno.lock` 记入这些解析结果。
+- **限流跳过静态资源**和 `/health`。HTML、`/__data` 和 `/api` 仍计数。
+- **带哈希的 JS/CSS** 复用压缩字节。安全响应头已经齐时不再拷贝响应。
+  `@dreamer/middlewares` 为 `^1.1.4`。
+
+### 修复
+
+- **`/assets` 下不在客户端包里的脚本**在开发模式按静态文件提供。
+
+### 移除
+
+- **`dweb-cli run -a`/`--app`**：这个参数会被拒绝，也不会传给命令。`run`
+  始终使用项目里的那一个 console 应用。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

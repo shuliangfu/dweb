@@ -216,6 +216,7 @@ export async function listPluginConsoleCommands(
         description: meta?.description ??
           meta?.actions?.run?.description ??
           meta?.actions?.default?.description,
+        sourcePath: cmd.filePath,
       });
     }
   }

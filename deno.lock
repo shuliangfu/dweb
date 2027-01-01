@@ -19,6 +19,7 @@
     "jsr:@dreamer/markdown@^1.1.2": "1.1.2",
     "jsr:@dreamer/middleware@^1.1.0": "1.1.0",
     "jsr:@dreamer/middlewares@^1.1.3": "1.1.3",
+    "jsr:@dreamer/middlewares@^1.1.4": "1.1.4",
     "jsr:@dreamer/plugin@^1.1.0": "1.1.1",
     "jsr:@dreamer/plugin@^1.1.1": "1.1.1",
     "jsr:@dreamer/plugins@^1.3.0": "1.3.0",
@@ -55,7 +56,7 @@
     "npm:@jsr/dreamer__lifecycle@^1.1.0": "1.1.0",
     "npm:@jsr/dreamer__logger@^1.1.1": "1.1.1",
     "npm:@jsr/dreamer__middleware@^1.1.0": "1.1.0",
-    "npm:@jsr/dreamer__middlewares@^1.1.3": "1.1.3",
+    "npm:@jsr/dreamer__middlewares@^1.1.4": "1.1.4",
     "npm:@jsr/dreamer__plugin@^1.1.1": "1.1.1",
     "npm:@jsr/dreamer__plugins@^1.3.0": "1.3.0",
     "npm:@jsr/dreamer__render@^1.5.7": "1.5.7",
@@ -231,6 +232,18 @@
         "npm:pako"
       ]
     },
+    "@dreamer/middlewares@1.1.4": {
+      "integrity": "fa71086c6c2f9c2eea80edc842ee427e91fd7d8c705b266a5ceb33024f88a9f3",
+      "dependencies": [
+        "jsr:@dreamer/i18n@^1.1.3",
+        "jsr:@dreamer/logger@^1.1.1",
+        "jsr:@dreamer/middleware",
+        "jsr:@dreamer/runtime-adapter@^1.2.5",
+        "jsr:@dreamer/server@^1.4.0",
+        "npm:brotli",
+        "npm:pako"
+      ]
+    },
     "@dreamer/plugin@1.1.1": {
       "integrity": "765fa186904d711b15d228e2d347bc1e139fb22082b3a4b00f0f1891809cb45b",
       "dependencies": [
@@ -273,6 +286,7 @@
         "jsr:@dreamer/service",
         "npm:amqplib",
         "npm:memcache-client",
+        "npm:mongodb",
         "npm:redis@5.10.0"
       ]
     },
@@ -328,6 +342,7 @@
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/runtime-adapter@^1.2.3",
         "jsr:@dreamer/service",
+        "npm:mongodb",
         "npm:redis@^5.12.4"
       ]
     },
@@ -338,6 +353,7 @@
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/logger@^1.1.1",
         "jsr:@dreamer/runtime-adapter@^1.2.3",
+        "npm:mongodb",
         "npm:redis@5.10.0"
       ]
     },
@@ -415,7 +431,8 @@
         "jsr:@dreamer/crypto",
         "jsr:@dreamer/i18n@^1.1.2",
         "jsr:@dreamer/logger@^1.1.0",
-        "jsr:@dreamer/runtime-adapter@^1.2.2"
+        "jsr:@dreamer/runtime-adapter@^1.2.2",
+        "npm:redis@5.10.0"
       ]
     }
   },
@@ -855,8 +872,8 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/dreamer__middleware/1.1.0.tgz"
     },
-    "@jsr/dreamer__middlewares@1.1.3": {
-      "integrity": "sha512-AshYYx7FlGHFHOyyUlo6EVzqOUAyxwJca3vC1Vcoy+tnXBAzc1AhagNSiHXGn8SzFz/JdHtthHBw0XeF71ykgQ==",
+    "@jsr/dreamer__middlewares@1.1.4": {
+      "integrity": "sha512-0AxzKVLbFB0sH8hWLXjVcuSfPPF/2ooYrfN1rCiwyKRWAz/A1iwNDe04leKY+0+YrbILeZBfQM8PjMqIOZ2a/g==",
       "dependencies": [
         "@jsr/dreamer__i18n",
         "@jsr/dreamer__logger",
@@ -866,7 +883,7 @@
         "brotli",
         "pako"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/dreamer__middlewares/1.1.3.tgz"
+      "tarball": "https://npm.jsr.io/@jsr/dreamer__middlewares/-/dreamer__middlewares-1.1.4.tgz"
     },
     "@jsr/dreamer__plugin@1.1.1": {
       "integrity": "sha512-9PF1Hm7baLclemAh2/7D53PoUlIi4SnFeZnuQ+kB7nFLMq9y37nV8DWPVUlt2pXqwR4Nv14DT9d6ZJ5/0kNIHw==",
@@ -994,7 +1011,7 @@
       "tarball": "https://npm.jsr.io/~/11/@jsr/dreamer__storage/1.2.0.tgz"
     },
     "@jsr/dreamer__test@1.2.6": {
-      "integrity": "sha512-CVnwUHmdx37owad5zte7hpE+SjvRklvfoefSUxnun+pcKhcZnpV9I2yxPLcN08NhgGJnSNckaIIa+65kTgqiJg==",
+      "integrity": "sha512-07yK8/L5euWy+7oXic+YgM2iD10kdbR1sNnvtS+EwM0z8YK3j7wTwd7/3jI21G/AYcyLJCKUdyU7o1csxDLErg==",
       "dependencies": [
         "@jsr/dreamer__esbuild",
         "@jsr/dreamer__i18n",
@@ -1002,7 +1019,7 @@
         "@jsr/dreamer__runtime-adapter",
         "playwright"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/dreamer__test/1.2.6.tgz"
+      "tarball": "https://npm.jsr.io/@jsr/dreamer__test/-/dreamer__test-1.2.6.tgz"
     },
     "@jsr/dreamer__theme@1.1.0": {
       "integrity": "sha512-SGAgacxBnKk7dRVMcTqgv93yGTzHwh6ckOxSwEJ3vzoboNetyF6ZcS8gzdUu4C5Ek6vWuUJ4dkNJEaiPoL4dNA==",
@@ -2490,7 +2507,7 @@
       "jsr:@dreamer/lifecycle@^1.1.0",
       "jsr:@dreamer/logger@^1.1.1",
       "jsr:@dreamer/middleware@^1.1.0",
-      "jsr:@dreamer/middlewares@^1.1.3",
+      "jsr:@dreamer/middlewares@^1.1.4",
       "jsr:@dreamer/plugin@^1.1.1",
       "jsr:@dreamer/plugins@^1.3.0",
       "jsr:@dreamer/render@^1.5.7",
@@ -2526,7 +2543,7 @@
         "npm:@jsr/dreamer__lifecycle@^1.1.0",
         "npm:@jsr/dreamer__logger@^1.1.1",
         "npm:@jsr/dreamer__middleware@^1.1.0",
-        "npm:@jsr/dreamer__middlewares@^1.1.3",
+        "npm:@jsr/dreamer__middlewares@^1.1.4",
         "npm:@jsr/dreamer__plugin@^1.1.1",
         "npm:@jsr/dreamer__plugins@^1.3.0",
         "npm:@jsr/dreamer__render@^1.5.7",

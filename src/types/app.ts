@@ -31,6 +31,65 @@ import type { ServiceContainer } from "@dreamer/service";
 import type { SessionOptions } from "@dreamer/session";
 
 /**
+ * 传给 {@link ContextConsole.run} 的参数。
+ *
+ * 第二参也可以直接是位置参数和旗标组成的字符串数组，例如
+ * `["Ada", "--force"]`，解析规则与 `dweb-cli run` 透传段相同。
+ */
+export interface ConsoleRunInput {
+  /** 路由之后的位置参数。 */
+  args?: readonly string[];
+  /**
+   * 已解析的命名选项。
+   * `--name Ada` 写成 `{ name: "Ada" }`，裸旗标 `--force` 写成 `{ force: true }`。
+   */
+  options?: Readonly<Record<string, string | boolean | number | string[]>>;
+  /** 取消信号，传给命令的 `ctx.signal`。 */
+  signal?: AbortSignal;
+  /** 命令看到的工作目录。默认是项目根。 */
+  cwd?: string;
+  /**
+   * 项目根。默认从当前工作目录向上找 `deno.json` / `package.json`。
+   * 多应用项目在这里找 `src/console`（或无 `src/` 时的 `console/`）。
+   */
+  projectRoot?: string;
+  /**
+   * 为 true 时保留命令里的 `ctx.keepAlive()`：一直挂到 `signal` 取消。
+   * 默认 false，调用 `keepAlive()` 会抛出 `ConsoleKeepAliveError`，
+   * 避免 Web 请求因为长驻命令不返回。
+   */
+  keepAlive?: boolean;
+}
+
+/**
+ * 挂在 {@link IApp} 上的进程内 console 命令入口。
+ *
+ * 页面 `load` 和文件路由 API 通过 `ctx.app.console.run("hello/world")` 调用。
+ * 使用当前 App 的 container，不另起进程，命令结束后也不关闭 App。
+ * 打印写到本进程的标准输出。返回值是退出码。
+ */
+export interface ContextConsole {
+  /**
+   * 执行一条 console 文件路由。
+   *
+   * @param route `hello/world` 或 `hello:world`
+   * @param input 位置参数、命名选项，或 CLI 形式的字符串数组
+   * @returns 动作返回的有限数字；否则为 0
+   *
+   * @example
+   * ```ts
+   * const code = await ctx.app.console.run("hello/world");
+   * await ctx.app.console.run("hello/world", { args: ["Ada"], options: { force: true } });
+   * await ctx.app.console.run("hello/world", ["Ada", "--force"]);
+   * ```
+   */
+  run(
+    route: string,
+    input?: ConsoleRunInput | readonly string[],
+  ): Promise<number>;
+}
+
+/**
  * 框架层构建配置
  *
  * 在 BuilderConfig 基础上将 server.entry、server.output 设为可选，
@@ -475,6 +534,8 @@ export interface AppConfig extends Record<string, unknown> {
    * - 非 dev：**默认开启**（库默认 windowMs=60_000 / max=100）
    * - `false`：显式关闭（逃生）
    * - `true`/对象：显式开启或透传 `RateLimitOptions`
+   * 静态资源（客户端包、`/assets`、静态插件前缀、常见静态扩展名）和 `/health` 不计数。
+   * HTML、`/__data`、`/__version` 与 `/api` 仍计数。`skip` 只能再多跳过，不能把静态资源算回去。
    * 默认不信任转发头（见 `trustProxy`）；未拿到真实远端地址时键为 `unknown`。
    */
   rateLimit?: boolean | (RateLimitOptions & { trustProxy?: boolean });
@@ -788,6 +849,11 @@ export interface IApp {
   readonly version: string;
   /** 服务容器 */
   readonly container: ServiceContainer;
+  /**
+   * 进程内 console 命令。
+   * 页面 `load(ctx)` 与文件路由 API 用 `ctx.app.console.run("hello/world")` 执行。
+   */
+  readonly console: ContextConsole;
   /** 当前生命周期阶段 */
   readonly stage: AppStage;
 

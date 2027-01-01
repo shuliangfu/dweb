@@ -15,7 +15,6 @@
 
 import type { Middleware } from "@dreamer/middleware";
 import {
-  compression,
   cors,
   csrf,
   metrics,
@@ -45,16 +44,37 @@ import {
   readAppConfigVersion,
 } from "../feature/upgrade-prompt.ts";
 import { $tr } from "../utils/i18n.ts";
+import { createImmutableAssetCompression } from "./immutable-compression.ts";
 import {
   createDevNoCacheMiddleware,
   createHealthCheckMiddleware,
   createSecurityHeadersMiddleware,
 } from "./middleware.ts";
+import { isHealthCheckPath, isRateLimitStaticPath } from "./static-request.ts";
 import {
   defaultClientKey,
   rejectAmbiguousBodyFraming,
   rejectBrotliRequest,
 } from "./request-guards.ts";
+
+/**
+ * 静态目录前缀。始终包含 `/assets`（客户端 CSS / 图片的默认挂载）。
+ * 插件 `staticConfig.statics` 里的其它前缀一并跳过。`/` 与 `/*` 不整段跳过。
+ */
+function readStaticPrefixes(container: ServiceContainer): string[] {
+  const prefixes = new Set<string>(["/assets"]);
+  if (container.has("staticConfig")) {
+    const cfg = container.get<{
+      statics?: Array<{ prefix?: string }>;
+    }>("staticConfig");
+    for (const dir of cfg?.statics ?? []) {
+      if (typeof dir?.prefix === "string" && dir.prefix.length > 0) {
+        prefixes.add(dir.prefix);
+      }
+    }
+  }
+  return [...prefixes];
+}
 
 /** 最小 server 面：仅需 use（与 @dreamer/server Server 兼容） */
 export interface FrameworkHttpServer {
@@ -136,7 +156,8 @@ export function registerFrameworkHttpMiddlewares(
 
   /**
    * 限流：非 dev 默认开（库默认 60s/100）；`rateLimit: false` 逃生。
-   * BREAKING（相对 3.7.x）：生产未写配置也会挂 rate-limit。
+   * 静态资源与 `/health` 不计数，避免一页里的脚本把 HTML / `/__data` / API 打成 429。
+   * 用户的 `skip` 仍可再跳过其它路径。`/` 与 `/*` 这种整站静态前缀不会把页面一并跳过。
    */
   const rateOpt = config.rateLimit;
   const enableRateLimit = rateOpt === false
@@ -152,14 +173,19 @@ export function registerFrameworkHttpMiddlewares(
     const trustProxy =
       (rateOpts as { trustProxy?: boolean }).trustProxy === true ||
       config.trustProxy === true;
+    const staticPrefixes = readStaticPrefixes(container);
     server.use(
       rateLimit({
         ...rateOpts,
         keyGenerator: rateOpts.keyGenerator ??
           ((ctx) => defaultClientKey(ctx, trustProxy)),
-        skip: (ctx) =>
-          (rateOpts.skip?.(ctx) ?? false) ||
-          (skipUpgrade && isUpgradePromptPath(ctx.path)),
+        skip: (ctx) => {
+          const path = ctx.url?.pathname || ctx.path || "/";
+          return (rateOpts.skip?.(ctx) ?? false) ||
+            (skipUpgrade && isUpgradePromptPath(ctx.path)) ||
+            isHealthCheckPath(path) ||
+            isRateLimitStaticPath(path, staticPrefixes);
+        },
       }),
       undefined,
       "rate-limit",
@@ -173,6 +199,7 @@ export function registerFrameworkHttpMiddlewares(
    * 压缩：`start`/`build`（非 RUNTIME_ENV=dev）默认开启；
    * 显式 `compression: false` 关闭；`true`/对象按配置透传。
    * 开发态仍默认关（有 dev-no-cache 时收益有限，且便于调试）。
+   * 带内容哈希的 JS/CSS 第一次压缩后复用字节；HTML 与 `/__data` 不缓存。
    */
   const compressionOpt = config.compression;
   const enableCompression = compressionOpt === false
@@ -187,7 +214,7 @@ export function registerFrameworkHttpMiddlewares(
         : {};
     const userFilter = compOpts.filter;
     server.use(
-      compression({
+      createImmutableAssetCompression({
         ...compOpts,
         filter: (contentType) => {
           if (contentType.includes("text/event-stream")) return false;

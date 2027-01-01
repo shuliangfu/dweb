@@ -20,7 +20,7 @@ import {
 } from "@dreamer/server";
 import type { SessionData } from "@dreamer/session";
 import type { ServiceContainer } from "@dreamer/service";
-import type { IApp } from "./app.ts";
+import type { ContextConsole, IApp } from "./app.ts";
 
 export type { MatchedRouteSnapshot };
 
@@ -89,7 +89,7 @@ export interface MetaContext {
  * dweb 路由上下文共享的框架对象。
  *
  * 说明：
- * - `app` 方便访问当前 App 实例。
+ * - `app` 方便访问当前 App 实例。console 命令在 `app.console` 上。
  * - `container` 用于读取业务服务、配置、日志、数据库管理器等单例服务。
  */
 export interface DwebContextServices {
@@ -109,7 +109,7 @@ export interface DwebContextServices {
  * **`req`** 与 **`request`** 指向同一 {@link Request}（`req` 与 API 上下文命名一致）。
  */
 export type LoadContext = Omit<HttpContext, "cookies" | "url" | "response"> & {
-  /** 当前 dweb App 实例。 */
+  /** 当前 dweb App 实例。console 命令用 `ctx.app.console.run(...)`。 */
   app: IApp;
   /** 当前 App 对应的服务容器。 */
   container: ServiceContainer;
@@ -150,6 +150,7 @@ export type LoadContext = Omit<HttpContext, "cookies" | "url" | "response"> & {
  *
  * - **页面 `load(ctx)`** 使用本文件的 {@link LoadContext}（`res` 在部分场景可选）。
  * - **文件路由 `export async function foo(ctx)`** 使用本别名，与 RouterAdapter 注入的上下文一致（`res` 必填）。
+ * - 两者都带有 `app`。console 命令写 `ctx.app.console.run("hello/world")`。
  *
  * 字段命名统一为 `req` / `res`，避免与历史 `request` / `response` 混用。
  */
@@ -275,6 +276,20 @@ function trustProxyFromContainer(container: ServiceContainer): boolean {
   return cfg?.trustProxy === true ||
     (typeof cfg?.rateLimit === "object" &&
       cfg.rateLimit?.trustProxy === true);
+}
+
+/**
+ * 绑定到当前 App 的 console 入口。
+ * 真正解析路由的模块在第一次 `run` 时再加载，避免页面上下文把 console 解析器拉进启动图。
+ */
+export function createContextConsole(app: IApp): ContextConsole {
+  return {
+    run(route, input) {
+      return import("../feature/context-console.ts").then((mod) =>
+        mod.runContextConsole(app, route, input)
+      );
+    },
+  };
 }
 
 export function createLoadContext(options: {

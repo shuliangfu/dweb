@@ -215,7 +215,7 @@ async function waitListenAndRequest(options: {
 
 describe("startup performance (official multi-web-api-console example)", () => {
   it("dweb-cli run --list 应在预算内退出并列出 host 与插件命令", async () => {
-    const result = await runCli(["run", "--list", "-a", "console"]);
+    const result = await runCli(["run", "--list"]);
     if (result.code !== 0) {
       throw new Error(`run --list failed (${result.code}):\n${result.out}`);
     }
@@ -232,8 +232,6 @@ describe("startup performance (official multi-web-api-console example)", () => {
       "team/hello",
       "--name",
       "张三",
-      "-a",
-      "console",
     ]);
     if (result.code !== 0) {
       throw new Error(`run team/hello failed (${result.code}):\n${result.out}`);

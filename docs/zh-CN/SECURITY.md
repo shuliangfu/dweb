@@ -33,7 +33,10 @@
   比较。`@dreamer/upload` 的 `resolveSafePath`、`@dreamer/middlewares` 的
   `staticFiles`、以及 `@dreamer/plugins/static` 同样使用 realpath
   笼子；目录列表中的文件名和标题会做 HTML 转义。
-- **限流与客户端 IP**：默认不信任 `X-Forwarded-For` / `X-Real-IP` /
+- **限流与客户端 IP**：静态资源不占额度，包括 `/_client.js`、`/_client/*`、
+  带哈希的 JS/CSS、`/assets`、静态插件的其它前缀，以及常见静态扩展名。 `/health`
+  也不计数。HTML、`/__data`、`/__version` 和 `/api` 仍计数，因此一页里的
+  脚本不会把文档或 API 打成 429。默认不信任 `X-Forwarded-For` / `X-Real-IP` /
   `cf-connecting-ip`，也不会把 Host 当成客户端
   IP。仅在确认反向代理会剥离伪造转发头后设置 `trustProxy: true`（或
   `rateLimit: { trustProxy: true }`）。真实远端地址由运行时 `serve()`

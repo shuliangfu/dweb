@@ -124,7 +124,7 @@ export function getDenoJson(
     "start": "deno run -A dist/server.js --start"`;
 
   const consoleHintTasks = consoleApps.length > 0 && isMulti
-    ? `    "run:hello": "echo Use: dweb-cli run hello/world -a console"`
+    ? `    "run:hello": "echo Use: dweb-cli run hello/world"`
     : "";
 
   const tasksBlock = [httpTasks, consoleHintTasks].filter(Boolean).join(

@@ -8,6 +8,62 @@ and this project adheres to
 
 ---
 
+## [3.19.0] - 2027-01-01
+
+### Added
+
+- **In-process console commands**: `IApp` has `console`. A page `load(ctx)` or a
+  file-route API handler runs a console file route with
+  `ctx.app.console.run("hello/world")`. `hello:world` is the same route. The
+  second argument is `{ args, options }` or a CLI token list such as
+  `["Ada", "--force"]`. The command uses this App's container. It does not start
+  `dweb-cli` and does not stop the web or API app when the action finishes. The
+  return value is the exit code. Printed lines go to this process's standard
+  output. Routes come from the project console app (`src/console/routes`, or
+  `console/routes` without `src/`) and from plugins already active on this App.
+  `keepAlive()` throws `ConsoleKeepAliveError` unless the call passes
+  `{ keepAlive: true, signal }`. A missing route throws
+  `ConsoleRouteNotFoundError`.
+- **`dweb-cli run --help`**: `-h` or `--help` prints console command usage and
+  does not run the command. With no route, every command is listed. With a
+  route, that command (or its module) is listed. Parameters come from literal
+  `ctx.arg`, `ctx.option`, `ctx.flag`, `ctx.inputArg`, `ctx.inputOption`,
+  `ctx.confirmFlag`, `ctx.args`, and `ctx.options` reads in the action, plus
+  `--name` written in the comment directly above it. Interactive `input`,
+  `confirm`, and `inputPassword` calls are listed as prompts. `--list` stays the
+  short name-and-description list.
+
+### Changed
+
+- **Rate limit skips static assets**: client bundles (`/_client.js`,
+  `/_client/*`, hashed and unhashed JS chunks), `/assets`, other static-plugin
+  prefixes, and common asset extensions (images, fonts, css, wasm, and so on) do
+  not consume the 60s/100 budget. `/health` does not count. HTML documents,
+  `/__data`, `/__version`, and `/api` still do. `skip` can exempt more paths. A
+  static prefix of `/` or `/*` does not exempt pages.
+- **Hashed JS/CSS compression is reused**: the first gzip (or brotli, when
+  enabled) of a content-hashed `.js` / `.css` file is kept and served on later
+  requests. HTML and `/__data` are still compressed per request and are not
+  stored.
+- **Security headers skip a no-op copy**: when the response already has every
+  configured security header, and HSTS does not need to be added, the response
+  is left as it is.
+- **`@dreamer/middlewares` `^1.1.4`**: the rate-limit store uses the library
+  default cap (`maxKeys` 10000).
+
+### Fixed
+
+- **Scripts under `/assets` stay with the static handler**: dev mode no longer
+  treats every `.js` path as a client chunk. A file that is not in the client
+  bundle is served as a static file instead of 404.
+
+### Removed
+
+- **`dweb-cli run -a`/`--app`**: the flag is rejected (exit 2) and is not passed
+  to the command. `run` always uses the one console app: the project root for a
+  single app, or the `console` directory in a multi-app project. `dev`, `build`,
+  `start`, `preview`, `generate`, and `test` still accept `-a`/`--app`.
+
 ## [3.18.1] - 2026-12-31
 
 ### Changed

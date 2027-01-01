@@ -173,7 +173,7 @@ export async function main(
     }
   }
   info(
-    "hint: production defaults — securityHeaders ON, rateLimit ON, compression ON; session enables CSRF (csrf: false to opt out) and requires cookie.secret; trustProxy stays off unless a proxy strips forwarded headers; inbound Content-Encoding br is rejected (415); cors/upload still opt-in.",
+    "hint: production defaults — securityHeaders ON, rateLimit ON (static assets and /health are not counted), compression ON; session enables CSRF (csrf: false to opt out) and requires cookie.secret; trustProxy stays off unless a proxy strips forwarded headers; inbound Content-Encoding br is rejected (415); cors/upload still opt-in.",
   );
   if (!projectInfo) {
     error($tr("common.noDenoJson"));

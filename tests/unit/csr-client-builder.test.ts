@@ -532,6 +532,7 @@ describe("CSR 客户端构建器 (csr-client-builder.ts)", () => {
       expect(isClientChunkFile("/about-ABCDEF.js")).toBe(true);
       expect(isClientChunkFile("/routes/index-ABCDEF.js")).toBe(true);
       expect(isClientChunkFile("/about.js")).toBe(true);
+      expect(isClientChunkFile("/assets/app-web/sql-wasm.js")).toBe(false);
       expect(isClientChunkFile("/about-ABCDEF.js.map")).toBe(true);
       expect(isClientChunkFile("/_client.js")).toBe(false);
       expect(isClientChunkFile("/_client.js.map")).toBe(false);
