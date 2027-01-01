@@ -7,7 +7,7 @@
 
 [![JSR](https://jsr.io/badges/@dreamer/dweb)](https://jsr.io/@dreamer/dweb)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/tests-1546%20passed-brightgreen)](./docs/en-US/TEST_REPORT.md)
+[![Tests](https://img.shields.io/badge/Deno-1705%20passed-brightgreen)](./docs/en-US/TEST_REPORT.md)
 
 ---
 
@@ -2329,12 +2329,10 @@ Install with `deno add jsr:@dreamer/<package-name>`. See
 
 See [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).
 
-**Summary** (local, 2026-11-27, Asia/Shanghai, v3.12.0): Deno **1546 passed**, 0
-failed, 10 ignored (7m2s). Bun and Node 22.23.5: **1313 passed**, 10 skipped, 0
-failed (unit 1190 / 4 skipped, integration 23, e2e 100 / 6 skipped). Covers
-unit, e2e browser-render, and integration (CSR/SSR/SSG/Hybrid). Path and
-config-loader tests support Windows (pathToFileUrl, makeTempDir). Official
-GitHub Actions CI on `dev` was also green.
+**Summary** (local, 2027-01-01, Asia/Shanghai, v3.19.0): Deno **1705 passed**, 0
+failed, 10 ignored. Bun: unit 1337 tests (124 files), integration 23 tests (18
+files), 16 e2e files, exit 0. Node: 124 unit, 18 integration, and 16 e2e files
+passed. Official GitHub Actions CI on `dev` was green for `102efc3d`.
 
 ---
 
@@ -2364,7 +2362,7 @@ not locks.
 
 ## 📋 Changelog
 
-### [Unreleased] - 2027-01-01
+### [3.19.0] - 2027-01-01
 
 ### Added
 
@@ -2382,6 +2380,11 @@ not locks.
   still count.
 - **Hashed JS/CSS** reuse compressed bytes. Security headers are not copied when
   they are already present. `@dreamer/middlewares` is `^1.1.4`.
+
+### Fixed
+
+- **Scripts under `/assets`** that are not client chunks are served as static
+  files in dev mode.
 
 ### Removed
 

@@ -7,7 +7,7 @@
 
 [![JSR](https://jsr.io/badges/@dreamer/dweb)](https://jsr.io/@dreamer/dweb)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](../../LICENSE)
-[![Tests](https://img.shields.io/badge/tests-1546%20passed-brightgreen)](./TEST_REPORT.md)
+[![Tests](https://img.shields.io/badge/Deno-1705%20passed-brightgreen)](./TEST_REPORT.md)
 
 ---
 
@@ -2374,12 +2374,10 @@ localStorage 键 `dweb:app-version`。`kind: "api"` / `"console"` 不生效。�
 
 详细结果见 [TEST_REPORT.md](./TEST_REPORT.md)。
 
-**测试总结**（本机，2026-11-27，Asia/Shanghai，v3.12.0）：Deno **1546 通过**，0
-失败，10 忽略（7m2s）。Bun 与 Node 22.23.5： **1313 通过**，10 跳过，0
-失败（单测 1190 / 4 跳过，集成 23，e2e 100 / 6 跳过）。覆盖单元、e2e
-浏览器渲染与集成构建（CSR/SSR/SSG/Hybrid）。路径与配置加载测试已支持
-Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
-也已全绿。
+**测试总结**（本机，2027-01-01，Asia/Shanghai，v3.19.0）：Deno **1705 通过**，0
+失败，10 忽略。Bun：unit 1337 条（124 个文件），integration 23 条（18
+个文件），e2e 16 个文件，退出码 0。Node：unit 124、integration 18、e2e 16
+个文件全部通过。`dev` 上 `102efc3d` 的官方 GitHub Actions CI 已全绿。
 
 ---
 
@@ -2403,7 +2401,7 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [未发布] - 2027-01-01
+### [3.19.0] - 2027-01-01
 
 ### 新增
 
@@ -2420,10 +2418,14 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 - **带哈希的 JS/CSS** 复用压缩字节。安全响应头已经齐时不再拷贝响应。
   `@dreamer/middlewares` 为 `^1.1.4`。
 
+### 修复
+
+- **`/assets` 下不在客户端包里的脚本**在开发模式按静态文件提供。
+
 ### 移除
 
 - **`dweb-cli run -a`/`--app`**：这个参数会被拒绝，也不会传给命令。`run`
-  始终使用 项目里的那一个 console 应用。
+  始终使用项目里的那一个 console 应用。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

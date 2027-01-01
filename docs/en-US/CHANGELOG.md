@@ -8,7 +8,7 @@ and this project adheres to
 
 ---
 
-## [Unreleased] - 2027-01-01
+## [3.19.0] - 2027-01-01
 
 ### Added
 
@@ -50,6 +50,12 @@ and this project adheres to
   is left as it is.
 - **`@dreamer/middlewares` `^1.1.4`**: the rate-limit store uses the library
   default cap (`maxKeys` 10000).
+
+### Fixed
+
+- **Scripts under `/assets` stay with the static handler**: dev mode no longer
+  treats every `.js` path as a client chunk. A file that is not in the client
+  bundle is served as a static file instead of 404.
 
 ### Removed
 
