@@ -556,6 +556,46 @@ export async function serve(ctx: ConsoleContext): Promise<void> {
 }
 ```
 
+### Run from a web or API handler
+
+`IApp` carries `console`. A page `load(ctx)` and a file-route API handler run
+the same console routes in the current process. This does not shell out to
+`dweb-cli run`.
+
+```ts
+import type { ApiContext, LoadContext } from "@dreamer/dweb";
+
+export async function POST(ctx: ApiContext): Promise<Response> {
+  const code = await ctx.app.console.run("hello/world");
+  return ctx.res.json({ code });
+}
+
+export async function load(ctx: LoadContext) {
+  await ctx.app.console.run("hello/world", {
+    args: ["Ada"],
+    options: { force: true },
+  });
+  await ctx.app.console.run("hello/world", ["Ada", "--force"]);
+  return { ok: true };
+}
+```
+
+`hello/world` and `hello:world` are the same route. The command uses this App's
+container. It does not start another process, and it does not stop the web or
+API app when the action finishes. The return value is the exit code (a finite
+number from the action, otherwise `0`). Printed lines go to this process's
+standard output.
+
+Routes come from the project's console app (`src/console/routes`, or
+`console/routes` when the project has no `src/` directory). Plugins already
+active on this App contribute their console commands. Pass `projectRoot` when
+the working directory is not the project root. `signal`, `cwd`, and
+`keepAlive` are the other fields on the optional input object.
+
+`keepAlive()` throws an error named `ConsoleKeepAliveError` unless the call
+passes `{ keepAlive: true, signal }`. A missing route throws
+`ConsoleRouteNotFoundError`.
+
 **Ask**
 
 | Method                  | Behavior                                                            |
@@ -2148,7 +2188,7 @@ manual reload.
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `AppConfig`         | App config interface                                                                                                         |
 | `AppKind`           | App kind union ("web" \| "api" \| "console")                                                                                 |
-| `IApp`              | App interface                                                                                                                |
+| `IApp`              | App interface. `app.console.run` runs a console route in this process                                                       |
 | `AppPlugin`         | Plugin type                                                                                                                  |
 | `AppMiddleware`     | Middleware type                                                                                                              |
 | `AppStage`          | Lifecycle stage                                                                                                              |
@@ -2156,6 +2196,8 @@ manual reload.
 | `Next`              | Middleware next type                                                                                                         |
 | `SocketConfig`      | Real-time config (socketio \| websocket)                                                                                     |
 | `ConsoleContext`    | Console route context: args, options, arg/option/flag, keepAlive, and @dreamer/console prompts, output, tables, and progress |
+| `ContextConsole`    | In-process console runner on `IApp` (`app.console`)                                                                          |
+| `ConsoleRunInput`   | Optional `args`, `options`, `signal`, `cwd`, `projectRoot`, and `keepAlive` for `app.console.run`                            |
 | `ConsoleMiddleware` | Global console middleware type                                                                                               |
 | `ApiContext`        | Pure HTTP API route context (re-exported from @dreamer/server)                                                               |
 | `LoadContext`       | Page, layout, and `_app` `load(ctx)`, and page `transition(ctx)`                                                             |
@@ -2193,6 +2235,8 @@ Use via `dweb-cli` or `deno task`:
 
 **`dweb-cli run`**: put arguments after the route, for example
 `dweb-cli run user/add --username admin`. Short flags such as `-f` are boolean.
+From a page `load` or an API handler, call `ctx.app.console.run` instead of
+starting the CLI.
 
 **`dweb-cli test`**: `--filter` and `--coverage` work on Deno, Bun, and Node. On
 Node, `--filter` maps to `--test-name-pattern` and `--coverage` maps to
@@ -2315,17 +2359,15 @@ not locks.
 
 ## 📋 Changelog
 
-### [3.18.1] - 2026-12-31
+### [Unreleased] - 2027-01-01
 
-### Changed
+### Added
 
-- **Build `clean` defaults to true**: an unset `app.build.build.clean` (and the
-  legacy flat `app.build.clean`) wipes that app's output directory before plugin
-  `onBuild`. Set `false` to keep old hashed JS and CSS. The esbuild builder
-  still receives `clean: false` after that wipe, so Tailwind CSS written in
-  `onBuild` stays.
-- **Dependencies**: `@dreamer/storage` is `^1.2.0`. The `tsx` dev dependency is
-  `^4.23.18`. `deno.lock` records those resolutions.
+- **In-process console commands**: page `load` and file-route API handlers call
+  `ctx.app.console.run("hello/world")`. The command runs in this process on the
+  current App's container and does not start `dweb-cli`. The return value is the
+  exit code. `keepAlive()` throws unless `{ keepAlive: true, signal }` is
+  passed.
 
 Changelog: [CHANGELOG.md](./docs/en-US/CHANGELOG.md). Test report:
 [TEST_REPORT.md](./docs/en-US/TEST_REPORT.md).

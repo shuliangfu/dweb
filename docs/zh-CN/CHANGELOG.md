@@ -7,6 +7,20 @@
 
 ---
 
+## [未发布] - 2027-01-01
+
+### 新增
+
+- **进程内 console 命令**：`IApp` 带有 `console`。页面 `load(ctx)` 和文件路由
+  API 用 `ctx.app.console.run("hello/world")` 执行一条 console 文件路由。
+  `hello:world` 是同一条路由。第二参可以是 `{ args, options }`，也可以是
+  `["Ada", "--force"]` 这种命令行参数。命令使用当前 App 的 container，不启动
+  `dweb-cli`，结束后也不停止 Web 或 API。返回值是退出码。打印写到本进程的标准
+  输出。路由来自项目的 console 应用（有 `src/` 时是 `src/console/routes`，否则是
+  `console/routes`），以及当前 App 上已经激活的插件命令。未传
+  `{ keepAlive: true, signal }` 时，`keepAlive()` 抛出 `ConsoleKeepAliveError`。
+  找不到路由时抛出 `ConsoleRouteNotFoundError`。
+
 ## [3.18.1] - 2026-12-31
 
 ### 变更

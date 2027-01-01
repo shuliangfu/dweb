@@ -8,6 +8,23 @@ and this project adheres to
 
 ---
 
+## [Unreleased] - 2027-01-01
+
+### Added
+
+- **In-process console commands**: `IApp` has `console`. A page `load(ctx)` or a
+  file-route API handler runs a console file route with
+  `ctx.app.console.run("hello/world")`. `hello:world` is the same route. The
+  second argument is `{ args, options }` or a CLI token list such as
+  `["Ada", "--force"]`. The command uses this App's container. It does not start
+  `dweb-cli` and does not stop the web or API app when the action finishes. The
+  return value is the exit code. Printed lines go to this process's standard
+  output. Routes come from the project console app (`src/console/routes`, or
+  `console/routes` without `src/`) and from plugins already active on this App.
+  `keepAlive()` throws `ConsoleKeepAliveError` unless the call passes
+  `{ keepAlive: true, signal }`. A missing route throws
+  `ConsoleRouteNotFoundError`.
+
 ## [3.18.1] - 2026-12-31
 
 ### Changed

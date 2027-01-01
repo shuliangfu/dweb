@@ -541,6 +541,40 @@ export async function serve(ctx: ConsoleContext): Promise<void> {
 }
 ```
 
+### 在 Web 或 API 里执行
+
+`IApp` 上有 `console`。页面 `load(ctx)` 和文件路由 API 在当前进程执行同一套
+console 路由，不必再拉起 `dweb-cli run`。
+
+```ts
+import type { ApiContext, LoadContext } from "@dreamer/dweb";
+
+export async function POST(ctx: ApiContext): Promise<Response> {
+  const code = await ctx.app.console.run("hello/world");
+  return ctx.res.json({ code });
+}
+
+export async function load(ctx: LoadContext) {
+  await ctx.app.console.run("hello/world", {
+    args: ["Ada"],
+    options: { force: true },
+  });
+  await ctx.app.console.run("hello/world", ["Ada", "--force"]);
+  return { ok: true };
+}
+```
+
+`hello/world` 与 `hello:world` 是同一条路由。命令使用当前 App 的 container，
+不另起进程，结束后也不停止 Web 或 API。返回值是退出码（动作返回有限数字时用该
+数字，否则为 `0`）。打印写到本进程的标准输出。
+
+路由来自项目里的 console 应用（有 `src/` 时是 `src/console/routes`，否则是
+`console/routes`）。当前 App 上已经激活的插件命令也会参与解析。工作目录不是
+项目根时传入 `projectRoot`。可选对象上还有 `signal`、`cwd` 和 `keepAlive`。
+
+未传 `{ keepAlive: true, signal }` 时，命令里的 `keepAlive()` 抛出名为
+`ConsoleKeepAliveError` 的错误。找不到路由时抛出 `ConsoleRouteNotFoundError`。
+
 **询问**
 
 | 方法                    | 行为                                           |
@@ -2184,7 +2218,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `AppConfig`         | 应用配置接口                                                                                                |
 | `AppKind`           | 应用类型字面量联合（"web" \| "api" \| "console"）                                                           |
-| `IApp`              | App 类接口                                                                                                  |
+| `IApp`              | App 类接口。`app.console.run` 在当前进程执行一条 console 路由                                              |
 | `AppPlugin`         | 插件类型                                                                                                    |
 | `AppMiddleware`     | 中间件类型                                                                                                  |
 | `AppStage`          | 生命周期阶段                                                                                                |
@@ -2192,6 +2226,8 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 | `Next`              | 中间件 next 函数类型                                                                                        |
 | `SocketConfig`      | 实时通信配置（socketio \| websocket）                                                                       |
 | `ConsoleContext`    | 控制台动作上下文：args、options、arg/option/flag、keepAlive，以及 @dreamer/console 的询问、输出、表格和进度 |
+| `ContextConsole`    | 挂在 `IApp` 上的进程内 console 入口（`app.console`）                                                        |
+| `ConsoleRunInput`   | `app.console.run` 的可选参数：`args`、`options`、`signal`、`cwd`、`projectRoot`、`keepAlive`                |
 | `ConsoleMiddleware` | 控制台全局中间件函数类型                                                                                    |
 | `ApiContext`        | 纯 HTTP API 路由上下文（从 @dreamer/server 再导出）                                                         |
 | `LoadContext`       | 页面、布局、`_app` 的 `load(ctx)`，以及页面 `transition(ctx)`                                               |
@@ -2229,6 +2265,7 @@ Replacement），修改代码后自动刷新，无需手动刷新浏览器。
 
 **`dweb-cli run`**：参数直接写在路由后面，例如
 `dweb-cli run user/add --username admin`。`-f` 这类短选项只表示布尔值。
+页面 `load` 和 API 处理函数里改用 `ctx.app.console.run`，不必再启动 CLI。
 
 **`dweb-cli test`**：`--filter` 和 `--coverage` 在 Deno、Bun、Node 上都可用。
 Node 把 `--filter` 映射为 `--test-name-pattern`，把 `--coverage` 映射为
@@ -2361,16 +2398,14 @@ Windows（pathToFileUrl、makeTempDir）。`dev` 上的官方 GitHub Actions CI
 
 ## 📋 变更日志
 
-### [3.18.1] - 2026-12-31
+### [未发布] - 2027-01-01
 
-### 变更
+### 新增
 
-- **构建 `clean` 默认 true**：不写 `app.build.build.clean`（以及旧的扁平
-  `app.build.clean`）时，会在插件 `onBuild` 之前清空该应用的输出目录。写成
-  `false` 才保留旧的 hashed JS 和 CSS。清完目录后，esbuild builder 仍以
-  `clean: false` 调用，`onBuild` 里刚写的 Tailwind CSS 会留下来。
-- **依赖**：`@dreamer/storage` 为 `^1.2.0`。开发依赖 `tsx` 为 `^4.23.18`。
-  `deno.lock` 记入这些解析结果。
+- **进程内 console 命令**：页面 `load` 和文件路由 API 调用
+  `ctx.app.console.run("hello/world")`。命令在当前进程里执行，使用当前 App 的
+  container，不启动 `dweb-cli`。返回值是退出码。未传
+  `{ keepAlive: true, signal }` 时，`keepAlive()` 会抛错。
 
 变更记录：[CHANGELOG.md](./CHANGELOG.md)。测试报告：[TEST_REPORT.md](./TEST_REPORT.md)。
 

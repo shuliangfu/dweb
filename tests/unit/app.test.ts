@@ -25,6 +25,7 @@ describe("App 类 (app.ts)", () => {
       expect(app).toBeDefined();
       expect(app.name).toBe("dweb-app");
       expect(app.version).toBe("1.0.0");
+      expect(typeof app.console.run).toBe("function");
     });
 
     it("应该使用配置中的应用名称", () => {
